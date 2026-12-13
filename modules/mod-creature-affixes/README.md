@@ -91,12 +91,20 @@ new database schema or client DBC rows are introduced.
 
 ## Universal modifier bonus
 
-Every applied prefix and affix adds +20% maximum health and +20% experience
-yield. Both are additive per modifier: one modifier gives +20%, a prefix plus an
-affix gives +40%. The health bonus is folded into the creature's base health
-before its effect auras are applied, so `Zombified`'s -20% frailty and `Sturdy`'s
-+15% Vitality Surge still act on top of the baseline. The XP multiplier applies
-to the killing blow's XP for every player rewarded for the kill.
+Every applied prefix and affix adds +20% maximum health, +20% experience
+yield and a 1.20x multiplier on each creature-loot chance. The health and XP
+bonuses are additive per modifier: one modifier gives +20%, a prefix plus an
+affix gives +40%. The loot multiplier is `1 + 0.20` per modifier, so one
+modifier is 1.20x and both are 1.40x; it scales the rolled chance, it does not
+add percentage points. The health bonus is folded into the creature's base
+health before its effect auras are applied, so `Zombified`'s -20% frailty and
+`Sturdy`'s +15% Vitality Surge still act on top of the baseline. The XP
+multiplier applies to the killing blow's XP for every player rewarded for the
+kill.
+
+The base prefix and affix roll chances are scaled by
+`CreatureAffixes.ModifierChanceMultiplier` (default 0.75), so the shipped 10%
+base becomes 7.5% and modifiers are 25% rarer. `SizeChance` is independent.
 
 | Simple modifier | Stock visual cue |
 | --- | --- |
@@ -187,8 +195,8 @@ vehicles, pets, dungeon bosses and world bosses.
 
 `conf/mod-creature-affixes.conf.dist` is installed as
 `<prefix>/etc/modules/mod-creature-affixes.conf`. The world script reads it in
-`OnAfterConfigLoad`, so `.reload config` applies chance/size settings without a
-restart. Modifier rows are loaded once at world startup; restart after editing
+`OnAfterConfigLoad`, so `.reload config` applies chance, drop and size settings
+without a restart. Modifier rows are loaded once at world startup; restart after editing
 `mod_creature_affixes_modifier`.
 
 ## GM test command

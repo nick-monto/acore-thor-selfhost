@@ -4,9 +4,9 @@
  * Fifteen prefix and fifteen affix definitions are loaded from the world
  * database. Vicious, Gilded and of the Bear have native C++ effects; the
  * rest use permanent effect spells. Every applied prefix/affix also adds
- * +20% maximum health (folded into the base before effect auras) and +20%
- * kill experience. Five rows per kind combine several
- * effects with a stock visual, including Zombified, Feral, Blazing,
+ * +20% maximum health (folded into the base before effect auras), +20%
+ * kill experience and a 1.20x creature-loot chance multiplier. Five rows
+ * per kind combine several effects with a stock visual, including Zombified, Feral, Blazing,
  * Frostbound and Venomous on the prefix side and of the Corruption,
  * of the Inferno, of the Glacier, of the Plague and of the Storm on the
  * affix side. Every simple row also carries one stock visual cue; Gilded
@@ -36,6 +36,7 @@
 #include <vector>
 
 #include "AllCreatureScript.h"
+#include "GlobalScript.h"
 #include "ObjectGuid.h"
 #include "MiscScript.h"
 #include "UnitScript.h"
@@ -47,6 +48,7 @@ class Loot;
 class Player;
 class Unit;
 struct LootStore;
+struct LootStoreItem;
 struct LootTemplate;
 struct SpellInfo;
 
@@ -103,6 +105,8 @@ namespace CreatureAffixes
         bool debug = false;
         float prefixChance = 10.0f;
         float affixChance = 10.0f;
+        float modifierChanceMultiplier = 0.75f;
+        float dropChancePerModifier = 0.20f;
         float sizeChance = 10.0f;
         uint32 maxCombinedInfluence = 6;
         bool sizeOutdoorOnly = true;
@@ -149,6 +153,8 @@ namespace CreatureAffixes
 
         void OnAfterLootTemplateProcess(Loot* loot, LootTemplate const* tab, LootStore const& store,
                                        Player* lootOwner, uint16 lootMode);
+        bool OnItemRoll(Player const* player, LootStoreItem const* item, float& chance, Loot& loot,
+                        LootStore const& store);
 
         // GM test surface: force a state on the selected creature. Keys are the
         // Modifier::key values or "none"; size is "tiny", "giant" or "none".
@@ -162,7 +168,7 @@ namespace CreatureAffixes
         bool Labels(ObjectGuid guid, std::string& prefix, std::string& affix) const;
 
         // Number of prefix/affix modifiers on one spawn (0-2). The universal
-        // +20% health and +20% kill XP scale with this count.
+        // +20% health, +20% kill XP and +20% loot chance scale with this count.
         uint32 ModifierCount(ObjectGuid guid) const;
 
         Modifier const* PrefixAt(int8 index) const;
@@ -242,6 +248,14 @@ namespace CreatureAffixes
         void OnAfterLootTemplateProcess(Loot* loot, LootTemplate const* tab, LootStore const& store,
                                         Player* lootOwner, bool personal, bool noEmptyError,
                                         uint16 lootMode) override;
+    };
+
+    class LootRollScript : public GlobalScript
+    {
+    public:
+        LootRollScript();
+        bool OnItemRoll(Player const* player, LootStoreItem const* item, float& chance, Loot& loot,
+                        LootStore const& store) override;
     };
 }
 

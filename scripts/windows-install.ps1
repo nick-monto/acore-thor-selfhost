@@ -297,7 +297,9 @@ $CreatureAffixesConfDefaults = @(
     'CreatureAffixes.Debug=0'
     'CreatureAffixes.PrefixChance=10'
     'CreatureAffixes.AffixChance=10'
+    'CreatureAffixes.ModifierChanceMultiplier=0.75'
     'CreatureAffixes.SizeChance=10'
+    'CreatureAffixes.DropChancePerModifier=0.20'
     'CreatureAffixes.MaxCombinedInfluence=6'
     'CreatureAffixes.Size.OutdoorOnly=1'
     'CreatureAffixes.Size.TinyMin=0.70'
@@ -1356,6 +1358,11 @@ function Test-CreatureAffixesValueOk {
             if ($Value -notmatch '^[0-9]+(\.[0-9]+)?$') { return $false }
             $n = [double]$Value
             return ($n -ge 0 -and $n -le 100)
+        }
+        { $_ -in @('CreatureAffixes.ModifierChanceMultiplier', 'CreatureAffixes.DropChancePerModifier') } {
+            if ($Value -notmatch '^[0-9]+(\.[0-9]+)?$') { return $false }
+            $n = [double]$Value
+            return ($n -ge 0 -and $n -le 10)
         }
         'CreatureAffixes.MaxCombinedInfluence' {
             if ($Value -notmatch '^[0-9]+$') { return $false }

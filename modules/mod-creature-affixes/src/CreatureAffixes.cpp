@@ -137,8 +137,14 @@ namespace CreatureAffixes
     {
         _settings.enabled = sConfigMgr->GetOption<bool>("CreatureAffixes.Enable", true);
         _settings.debug = sConfigMgr->GetOption<bool>("CreatureAffixes.Debug", false);
-        _settings.prefixChance = std::clamp(sConfigMgr->GetOption<float>("CreatureAffixes.PrefixChance", 10.0f), 0.0f, 100.0f);
-        _settings.affixChance = std::clamp(sConfigMgr->GetOption<float>("CreatureAffixes.AffixChance", 10.0f), 0.0f, 100.0f);
+        float prefixChance = std::clamp(sConfigMgr->GetOption<float>("CreatureAffixes.PrefixChance", 10.0f), 0.0f, 100.0f);
+        float affixChance = std::clamp(sConfigMgr->GetOption<float>("CreatureAffixes.AffixChance", 10.0f), 0.0f, 100.0f);
+        _settings.modifierChanceMultiplier = std::clamp(
+            sConfigMgr->GetOption<float>("CreatureAffixes.ModifierChanceMultiplier", 0.75f), 0.0f, 10.0f);
+        _settings.prefixChance = std::clamp(prefixChance * _settings.modifierChanceMultiplier, 0.0f, 100.0f);
+        _settings.affixChance = std::clamp(affixChance * _settings.modifierChanceMultiplier, 0.0f, 100.0f);
+        _settings.dropChancePerModifier = std::clamp(
+            sConfigMgr->GetOption<float>("CreatureAffixes.DropChancePerModifier", 0.20f), 0.0f, 10.0f);
         _settings.sizeChance = std::clamp(sConfigMgr->GetOption<float>("CreatureAffixes.SizeChance", 10.0f), 0.0f, 100.0f);
         _settings.maxCombinedInfluence = sConfigMgr->GetOption<uint32>("CreatureAffixes.MaxCombinedInfluence", 6);
         _settings.sizeOutdoorOnly = sConfigMgr->GetOption<bool>("CreatureAffixes.Size.OutdoorOnly", true);
@@ -156,8 +162,9 @@ namespace CreatureAffixes
         _settings.giantMin = std::clamp(_settings.giantMin, 1.0f, 2.0f);
         _settings.giantMax = std::clamp(_settings.giantMax, 1.0f, 2.0f);
 
-        LOG_INFO("module", "mod-creature-affixes: enabled={} prefix={}% affix={}% size={}%",
-                 _settings.enabled, _settings.prefixChance, _settings.affixChance, _settings.sizeChance);
+        LOG_INFO("module", "mod-creature-affixes: enabled={} prefix={}% affix={}% size={}% drop/mod={}%",
+                 _settings.enabled, _settings.prefixChance, _settings.affixChance, _settings.sizeChance,
+                 _settings.dropChancePerModifier * 100.0f);
     }
 
     void Manager::LoadModifiers()
@@ -892,6 +899,29 @@ namespace CreatureAffixes
         damage = int32(float(damage) * (1.0f + prefix->amount));
     }
 
+    bool Manager::OnItemRoll(Player const* player, LootStoreItem const* item, float& chance, Loot& loot,
+                             LootStore const& store)
+    {
+        if (!_settings.enabled || _settings.dropChancePerModifier <= 0.0f || !player || !item
+            || &store != &LootTemplates_Creature)
+            return true;
+
+        Creature* creature = ObjectAccessor::GetCreature(*player, loot.sourceWorldObjectGUID);
+        if (!creature)
+            return true;
+
+        uint32 count = ModifierCount(creature->GetGUID());
+        if (!count)
+            return true;
+
+        float multiplier = 1.0f + _settings.dropChancePerModifier * float(count);
+        chance *= multiplier;
+        if (_settings.debug)
+            LOG_DEBUG("module", "mod-creature-affixes: item {} drop chance x{:.2f} for {} ({}) [{} modifier(s)]",
+                      item->itemid, multiplier, creature->GetName(), creature->GetGUID().ToString(), count);
+        return true;
+    }
+
     void Manager::OnAfterLootTemplateProcess(Loot* loot, LootTemplate const* tab, LootStore const& store,
                                              Player* lootOwner, uint16 lootMode)
     {
@@ -1123,6 +1153,17 @@ namespace CreatureAffixes
     {
         Manager::instance().OnAfterLootTemplateProcess(loot, tab, store, lootOwner, lootMode);
     }
+
+    LootRollScript::LootRollScript()
+        : GlobalScript("mod-creature-affixes-loot-roll", { GLOBALHOOK_ON_ITEM_ROLL })
+    {
+    }
+
+    bool LootRollScript::OnItemRoll(Player const* player, LootStoreItem const* item, float& chance, Loot& loot,
+                                    LootStore const& store)
+    {
+        return Manager::instance().OnItemRoll(player, item, chance, loot, store);
+    }
 }
 
 namespace
@@ -1292,6 +1333,7 @@ void AddCreatureAffixesScripts()
     new CreatureAffixes::CombatScript();
     new CreatureAffixes::DisplayScript();
     new CreatureAffixes::LootScript();
+    new CreatureAffixes::LootRollScript();
     new CreatureAffixesAddonScript();
     new creature_affixes_commandscript();
     RegisterSpellScript(ZombifiedMiasmaAuraScript);

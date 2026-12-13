@@ -58,7 +58,9 @@ CREATURE_AFFIXES_CONF_DEFAULTS=(
     "CreatureAffixes.Debug=0"
     "CreatureAffixes.PrefixChance=10"
     "CreatureAffixes.AffixChance=10"
+    "CreatureAffixes.ModifierChanceMultiplier=0.75"
     "CreatureAffixes.SizeChance=10"
+    "CreatureAffixes.DropChancePerModifier=0.20"
     "CreatureAffixes.MaxCombinedInfluence=6"
     "CreatureAffixes.Size.OutdoorOnly=1"
     "CreatureAffixes.Size.TinyMin=0.70"
@@ -264,6 +266,9 @@ creature_affixes_value_ok() {   # creature_affixes_value_ok KEY VALUE - true whe
         CreatureAffixes.PrefixChance|CreatureAffixes.AffixChance|CreatureAffixes.SizeChance)
             case "$val" in ''|*[!0-9.]*) return 1 ;; esac
             awk -v v="$val" 'BEGIN { exit !(v >= 0 && v <= 100) }' ;;
+        CreatureAffixes.ModifierChanceMultiplier|CreatureAffixes.DropChancePerModifier)
+            case "$val" in ''|*[!0-9.]*) return 1 ;; esac
+            awk -v v="$val" 'BEGIN { exit !(v >= 0 && v <= 10) }' ;;
         CreatureAffixes.MaxCombinedInfluence)
             case "$val" in ''|*[!0-9]*) return 1 ;; esac
             [ "$val" -ge 0 ] && [ "$val" -le 20 ] ;;

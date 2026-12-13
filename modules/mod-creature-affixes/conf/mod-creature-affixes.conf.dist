@@ -50,12 +50,28 @@ CreatureAffixes.PrefixChance = 10
 #
 CreatureAffixes.AffixChance = 10
 
+#    CreatureAffixes.ModifierChanceMultiplier
+#        Relative multiplier applied to PrefixChance and AffixChance after they
+#        are read. 0.75 makes both rolls 25% rarer; 1.0 restores the listed
+#        percentages. SizeChance is not affected.
+#        Default: 0.75
+#
+CreatureAffixes.ModifierChanceMultiplier = 0.75
+
 #    CreatureAffixes.SizeChance
 #        Percent chance for the independent hidden size layer. Tiny and Giant
 #        are equally likely once this roll succeeds.
 #        Default: 10
 #
 CreatureAffixes.SizeChance = 10
+
+#    CreatureAffixes.DropChancePerModifier
+#        Relative loot-chance bonus per applied prefix/affix. 0.20 multiplies
+#        each rolled creature-loot chance by 1.20 for one modifier and 1.40
+#        for both. This is relative, not percentage points.
+#        Default: 0.20
+#
+CreatureAffixes.DropChancePerModifier = 0.20
 
 #    CreatureAffixes.MaxCombinedInfluence
 #        Safety cap for a prefix + affix combination. Complex rows have
