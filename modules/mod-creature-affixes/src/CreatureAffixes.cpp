@@ -4,7 +4,8 @@
  * Vicious, Gilded and of the Bear have native hooks. The rest of the expanded
  * pool is data-driven: rows in `mod_creature_affixes_modifier_effect` attach
  * permanent stat, area and visual spells. Every row carries a stock client
- * visual, so no client DBC patch is required.
+ * visual, so no client DBC patch is required. Each applied prefix/affix also
+ * adds +20% base health and +20% kill XP.
  */
 
 #include "creature_affixes.h"
@@ -738,18 +739,27 @@ namespace CreatureAffixes
         if (!creature)
             return;
 
-        uint32 base = state.baseMaxHealth ? state.baseMaxHealth : creature->GetMaxHealth();
-        uint32 target = base;
+        // Every applied prefix/affix adds +20% base health. Folding it into the
+        // base health rather than SetMaxHealth keeps the value in place when an
+        // effect aura (for example Zombified Frailty) calls UpdateMaxHealth.
+        uint32 base = state.baseMaxHealth ? state.baseMaxHealth : creature->GetCreateHealth();
+        float multiplier = 1.0f;
+        if (PrefixAt(state.prefix))
+            multiplier += 0.2f;
         Modifier const* affix = AffixAt(state.affix);
-        if (affix && affix->effect == Effect::Bear)
-            target = uint32(float(base) * (1.0f + affix->amount));
-
-        if (target != creature->GetMaxHealth())
+        if (affix)
         {
-            creature->SetMaxHealth(target);
-            if (creature->IsAlive())
-                creature->SetHealth(target);
+            multiplier += 0.2f;
+            if (affix->effect == Effect::Bear)
+                multiplier += affix->amount;
         }
+
+        float target = float(base) * multiplier;
+        creature->SetStatFlatModifier(UNIT_MOD_HEALTH, BASE_VALUE, target);
+        creature->SetCreateHealth(uint32(target));
+        creature->UpdateMaxHealth();
+        if (creature->IsAlive())
+            creature->SetHealth(creature->GetMaxHealth());
     }
 
     void Manager::ApplySize(Creature* creature, State const& state) const
@@ -1014,6 +1024,12 @@ namespace CreatureAffixes
             affix = affixModifier->label;
         return true;
     }
+
+    uint32 Manager::ModifierCount(ObjectGuid guid) const
+    {
+        State state = GetState(guid);
+        return (PrefixAt(state.prefix) ? 1u : 0u) + (AffixAt(state.affix) ? 1u : 0u);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1168,6 +1184,20 @@ public:
                                           Player* receiver) override
     {
         return HandleAddonChat(player, type, language, msg, receiver);
+    }
+
+    void OnPlayerGiveXP(Player* /*player*/, uint32& amount, Unit* victim, uint8 xpSource) override
+    {
+        if (xpSource != PlayerXPSource::XPSOURCE_KILL || !victim)
+            return;
+
+        Creature* creature = victim->ToCreature();
+        if (!creature)
+            return;
+
+        uint32 count = CreatureAffixes::Manager::instance().ModifierCount(creature->GetGUID());
+        if (count)
+            amount = uint32(float(amount) * (1.0f + 0.2f * count));
     }
 };
 

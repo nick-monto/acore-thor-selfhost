@@ -3,7 +3,9 @@
  *
  * Fifteen prefix and fifteen affix definitions are loaded from the world
  * database. Vicious, Gilded and of the Bear have native C++ effects; the
- * rest use permanent effect spells. Five rows per kind combine several
+ * rest use permanent effect spells. Every applied prefix/affix also adds
+ * +20% maximum health (folded into the base before effect auras) and +20%
+ * kill experience. Five rows per kind combine several
  * effects with a stock visual, including Zombified, Feral, Blazing,
  * Frostbound and Venomous on the prefix side and of the Corruption,
  * of the Inferno, of the Glacier, of the Plague and of the Storm on the
@@ -158,6 +160,10 @@ namespace CreatureAffixes
         // supplies the GUID; the add-on asks for the labels over an add-on
         // whisper because 3.3.5a has no nameplate unit token.
         bool Labels(ObjectGuid guid, std::string& prefix, std::string& affix) const;
+
+        // Number of prefix/affix modifiers on one spawn (0-2). The universal
+        // +20% health and +20% kill XP scale with this count.
+        uint32 ModifierCount(ObjectGuid guid) const;
 
         Modifier const* PrefixAt(int8 index) const;
         Modifier const* AffixAt(int8 index) const;

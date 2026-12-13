@@ -47,7 +47,7 @@ spell `25039`, which the client already knows, in the modifier's `visual` row.
 | --- | --- | --- | --- |
 | `Vicious` | Prefix | `69737` CP Test Spell 2 | +12% physical damage |
 | `Gilded` | Prefix | `67828` Dummy Riding Aura | one extra creature loot roll |
-| `of the Bear` | Affix | `71432` Mote of Anger | +15% maximum health |
+| `of the Bear` | Affix | `71432` Mote of Anger | +15% maximum health, in addition to the universal modifier bonus |
 
 ## Complex proof rows
 
@@ -81,11 +81,22 @@ rows made from two or three stat/area auras plus a stock visual:
 | Affix | of the Bear, of the Ox, of the Wolf, of the Falcon, of the Turtle, of the Serpent, of the Moon, of the Boar, of the Wraith, of the Colossus | of the Corruption, of the Inferno, of the Glacier, of the Plague, of the Storm |
 
 Gilded gains the stock `57718` Harpoon Loot Sparkles visual. The other complex
-rows use `35471`, `45421`, `40158`, `35468`, `55928`, `47706`, `49702` and
+rows use `35471`, `45421`, `40158`, `20371`, `55928`, `47706`, `49702` and
 `45213`; all are stock permanent visuals, so the client needs no Spell.dbc
-patch. The data-driven simple rows use one hidden custom aura (100300–100312)
-plus one stock visual cue; Vicious, Gilded and of the Bear keep their native
-effects. No new database schema or client DBC rows are introduced.
+patch. Venomous uses `20371` `Tag: Green Glow`; the original `35468` was the
+Seed of Revitalization Entangling Roots visual, whose vines filled the screen.
+The data-driven simple rows use one hidden custom aura (100300–100312) plus one
+stock visual cue; Vicious, Gilded and of the Bear keep their native effects. No
+new database schema or client DBC rows are introduced.
+
+## Universal modifier bonus
+
+Every applied prefix and affix adds +20% maximum health and +20% experience
+yield. Both are additive per modifier: one modifier gives +20%, a prefix plus an
+affix gives +40%. The health bonus is folded into the creature's base health
+before its effect auras are applied, so `Zombified`'s -20% frailty and `Sturdy`'s
++15% Vitality Surge still act on top of the baseline. The XP multiplier applies
+to the killing blow's XP for every player rewarded for the kill.
 
 | Simple modifier | Stock visual cue |
 | --- | --- |
