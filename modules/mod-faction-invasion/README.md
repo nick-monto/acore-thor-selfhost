@@ -100,7 +100,7 @@ regex, six per band, and clones each one. `--check` is part of `module-checks.ym
 - `.invasion stop` — GM: end the active wave without a chest.
 - `.invasion status` — show the active event.
 - `.invasion` has `SEC_PLAYER` on `status`; `start`/`stop` require `SEC_GAMEMASTER`.
-- `/inv` — open the current invasion's zone map; `/inv test` asks the server for the current state.
+- `/invasion` — open the current invasion's zone map; `/invasion test` asks the server for the current state.
 
 The add-on is installed by `acore-thor-launcher` as `Interface/AddOns/Invasion` (assets under
 `app/src/main/assets/invasion`: `Invasion.toc`, `Invasion.lua`, `ring.tga`, `disc.tga`). It listens

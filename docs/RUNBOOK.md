@@ -570,7 +570,7 @@ In game, a GM can force an event in the current zone:
 
 The start is handed to the map thread, so `start` answers "invasion is starting in <zone>" and the
 mobs appear a tick later. The `Invasion` add-on (installed by the launcher) prints the zone alert
-and draws the circle when the zone map is open; `/inv` jumps the map to the event zone. What
+and draws the circle when the zone map is open; `/invasion` jumps the map to the event zone. What
 needs a real client and has not been run: the world-map circle's placement and the minimap arrow's
 rotation at both windowed and full-screen map sizes, the clone's elite dragon frame, and the
 chest's loot window. The server-side acceptance checks are `.invasion status` showing a live wave,

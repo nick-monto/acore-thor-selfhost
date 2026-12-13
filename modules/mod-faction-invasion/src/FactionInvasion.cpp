@@ -304,7 +304,7 @@ namespace
 
         uint32 remaining = event.endsMs > NowMs() ? (event.endsMs - NowMs()) / 1000 : 0;
         return Acore::StringFormat(
-            "1\tstart\t{}\t{}\t{:.1f}\t{:.1f}\t{:.1f}\t{:.3f}\t{:.3f}\t{:.3f}\t{:.3f}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            "1\tstart\t{}\t{}\t{:.1f}\t{:.1f}\t{:.1f}\t{:.3f}\t{:.3f}\t{:.3f}\t{:.3f}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
             event.mapId, event.zoneId, event.x, event.y, event.radius,
             left, right, top, bottom,
             event.themeName, event.faction, event.totalMobs, event.totalElites,

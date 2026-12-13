@@ -103,7 +103,7 @@ python3 scripts/faction-invasion/gen_invasion.py --core <core>
 python3 scripts/faction-invasion/gen_invasion.py --core <core> --check
 ```
 
-The module needs `patches/invasion-stat-scale.patch` on top of the core pin; the three server workflows and `module-checks.yml` apply it before configure/compile, and `thor-install.sh --from-source` applies it after fetching the core. The client half is the `Invasion` add-on installed by the launcher (`/inv` opens the event on the zone map).
+The module needs `patches/invasion-stat-scale.patch` on top of the core pin; the three server workflows and `module-checks.yml` apply it before configure/compile, and `thor-install.sh --from-source` applies it after fetching the core. The client half is the `Invasion` add-on installed by the launcher (`/invasion` opens the event on the zone map).
 
 The loot-bag, rune and portal patches are also committed as generated SQL, at `sql/custom/db_world/`, and land in the core's CUSTOM slot under `SourceDirectory`: the installer's `refresh_custom_sql()` fetches `sql/custom` from this repository at `SELF_REF` (default `main`, resolved to a commit on the first fetch and recorded as `SELF_REF_SHA`, see the runbook's Part 0b) on every install and re-run, and `--from-source` extracts the same directory with the module sources. A rebuilt artifact is not needed to ship a SQL change — but the commit has to be on the ref that `SELF_REF` names. Regenerate them with the pinned core:
 
