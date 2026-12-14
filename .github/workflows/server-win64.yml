@@ -25,8 +25,8 @@ name: server-win64
 #   * The server is a native Windows process with DLL resolution rules of its own: the exe's own
 #     directory wins, so the non-OS DLLs travel beside the exes rather than in a lib/ folder.
 #
-# No PDBs. A RelWithDebInfo MSVC build writes debug information to separate .pdb files, and those
-# are most of the payload; the packaging step fails if one ends up in the zip anyway.
+# No PDBs. The build uses Release, so MSVC writes no debug information or .pdb files; the
+# packaging step still fails if one ends up in the zip anyway.
 # No client data (dbc/maps/vmaps/mmaps). GitHub refuses release assets of 2 GiB or more, and those
 # four trees are ~1.2 GiB on their own (server-aarch64.yml:20-24 has the same reasons); the Windows
 # installer downloads the pinned wowgaming/client-data zip and verifies its sha256 instead, exactly
@@ -82,6 +82,8 @@ env:
   # The archive behind MYSQL_VERSION, hashed here and confirmed against the md5 Oracle publishes
   # beside it. It is linked into worldserver.exe, so the bytes are checked, not assumed.
   MYSQL_SHA256: 5795ba250e89290f7507ed3bcc6a655be373616abb58b877acdea71e1b8f4e8c
+  # Store MSVC objects in the GitHub Actions cache through sccache.
+  SCCACHE_GHA_ENABLED: "true"
 
 jobs:
   build:
@@ -386,6 +388,15 @@ jobs:
             Fail 'Playerbots.RandomBotNearPlayers is missing from the playerbots conf; the player-centric patch did not take'
           }
 
+      # The pinned core is static across module changes, so sccache lets a
+      # module-only build skip almost all MSVC translation units. The action
+      # installs a pinned sccache and exports the GitHub Actions cache endpoint;
+      # SCCACHE_GHA_ENABLED above makes the launcher use it.
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba   # v0.0.11
+        with:
+          version: "v0.21.0"
+
       - name: Configure
         shell: pwsh
         run: |
@@ -405,14 +416,17 @@ jobs:
           # carry; naming the include directory and the .lib here makes it deterministic. The cache
           # checks below prove those two flags arrived.
           #
-          # RelWithDebInfo is also the --config used by build/install; a multi-config generator
-          # ignores CMAKE_BUILD_TYPE for the compile itself, and it is passed for the scripts that
-          # read it.
+          # Release is also the --config used by build/install; a multi-config generator
+          # ignores CMAKE_BUILD_TYPE for the compile itself, and it is passed for the scripts
+          # that read it. Release matches the shipped artifact: no debug information or PDBs are
+          # produced, and sccache can cache every MSVC compilation without PDB side effects.
           $cmakeArgs = @(
             '-S', 'src/core', '-B', 'build',
             '-G', 'Visual Studio 17 2022', '-A', 'x64',
             "-DCMAKE_INSTALL_PREFIX=$($env:PREFIX)",
-            '-DCMAKE_BUILD_TYPE=RelWithDebInfo',
+            '-DCMAKE_BUILD_TYPE=Release',
+            '-DCMAKE_C_COMPILER_LAUNCHER=sccache',
+            '-DCMAKE_CXX_COMPILER_LAUNCHER=sccache',
             '-DAPPS_BUILD=all',
             '-DTOOLS_BUILD=none',
             '-DSCRIPTS=static',
@@ -443,6 +457,8 @@ jobs:
           Assert-Cache 'CMAKE_INSTALL_PREFIX' 'acore' 'the C:/acore install prefix'
           Assert-Cache 'OPENSSL_ROOT_DIR' 'OpenSSL' 'the OpenSSL root'
           Assert-Cache 'CMAKE_GENERATOR_PLATFORM' 'x64' 'the x64 platform'
+          Assert-Cache 'CMAKE_C_COMPILER_LAUNCHER' 'sccache' 'sccache as the C compiler launcher'
+          Assert-Cache 'CMAKE_CXX_COMPILER_LAUNCHER' 'sccache' 'sccache as the C++ compiler launcher'
 
       - name: Build
         shell: pwsh
@@ -452,7 +468,7 @@ jobs:
           # not depend on a failed one and names each error, so the arm64 build's `ninja -k 0` has
           # no MSBuild equivalent. Adding one here would only turn a failed build into a partly
           # installed tree.
-          & cmake --build build --config RelWithDebInfo --parallel
+          & cmake --build build --config Release --parallel
           if ($LASTEXITCODE -ne 0) {
             Write-Host '::error::the build failed; the projects named above are the ones that do not compile with MSVC'
             exit 1
@@ -472,10 +488,9 @@ jobs:
             }
           }
 
-          # There is nothing to strip here, unlike the arm64 build: RelWithDebInfo on MSVC writes
-          # debug information to separate .pdb files and leaves the exes small. What keeps symbols
-          # out of the artifact is the packaging step's *.pdb check.
-          & cmake --install build --config RelWithDebInfo --prefix $env:PREFIX
+          # Release produces no PDBs, so there is nothing to strip; the packaging step still fails
+          # if a .pdb ends up in the artifact.
+          & cmake --install build --config Release --prefix $env:PREFIX
           if ($LASTEXITCODE -ne 0) { Fail 'cmake --install failed' }
 
           # Prove the layout instead of trusting the install rules, because this tree is unpacked
@@ -703,8 +718,8 @@ jobs:
             Fail "acore-server-win64.zip is $size bytes, at or over GitHub's 2 GiB release-asset limit"
           }
 
-          # No PDBs: RelWithDebInfo writes one per target beside the exe, so this is the check that
-          # the install rules did not pick them up.
+          # No PDBs: Release writes none, so this is the check that the install rules did not pick
+          # any up.
           #
           # The entry names are read into strings before the archive is closed: a ZipArchiveEntry
           # cannot be read after its archive is disposed, so building the failure message from the
