@@ -109,8 +109,8 @@ base becomes 7.5% and modifiers are 25% rarer. `SizeChance` is independent.
 | Simple modifier | Stock visual cue |
 | --- | --- |
 | Vicious | Blood Orb State Visual |
-| Cruel | Display Blood Globe |
-| Sturdy | Stoneform |
+| Cruel | Tag: Red Glow |
+| Sturdy | PS Engineering - Arena Aura Gold |
 | Frenzied | Enrage |
 | Sluggish | Dazed and Confused |
 | Arcane | Arcane State |

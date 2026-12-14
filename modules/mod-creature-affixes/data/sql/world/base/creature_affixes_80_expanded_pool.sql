@@ -94,11 +94,11 @@ VALUES
 ('warded',   0, 'aura', 100306),
 ('swift',    0, 'aura', 100307),
 ('blessed',  0, 'aura', 100312),
--- Inferno: fast, magically dangerous, frail, flame sphere.
+-- Inferno: fast, magically dangerous, frail, low-poly flame.
 ('inferno', 0, 'aura', 100305),
 ('inferno', 1, 'aura', 100300),
 ('inferno', 2, 'aura', 100303),
-('inferno', 3, 'visual', 55928),
+('inferno', 3, 'visual', 51195),
 -- Glacier: armored, slowed, magically dangerous, frost visual.
 ('glacier', 0, 'aura', 100306),
 ('glacier', 1, 'aura', 100301),
@@ -128,8 +128,8 @@ VALUES
 -- names are marked in CreatureAffixes_Data.lua so their aura buttons stay out
 -- of the target/focus frames.
 ('vicious',  0, 'visual', 72100), -- Blood Orb State Visual
-('cruel',    1, 'visual', 45727), -- Display Blood Globe
-('sturdy',   1, 'visual', 70733), -- Stoneform
+('cruel',    1, 'visual', 20370), -- Tag: Red Glow
+('sturdy',   1, 'visual', 54273), -- PS Engineering - Arena Aura Gold
 ('frenzied', 1, 'visual', 45111), -- Enrage
 ('sluggish', 1, 'visual', 40714), -- Dazed and Confused
 ('arcane',   1, 'visual', 44347), -- Arcane State
