@@ -588,7 +588,6 @@ namespace
             }
         }
 
-        CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
         std::vector<std::pair<Player*, Item*>> created;
         uint32 const createdTs = NowEpoch();
 
@@ -605,7 +604,9 @@ namespace
             }
 
             created.emplace_back(plan.Member, returnItem);
-            trans->Append(
+            // Raw SQL through DirectExecute: character item statements are
+            // async-only and cannot ride a synchronous DirectCommitTransaction.
+            CharacterDatabase.DirectExecute(
                 "INSERT INTO `character_dungeon_map_return` "
                 "(`item_guid`, `owner_guid`, `return_map`, `return_instance`, `return_x`, `return_y`, "
                 "`return_z`, `return_o`, `issued_map`, `issued_instance`, `created_ts`) "
@@ -614,8 +615,6 @@ namespace
                 plan.ReturnMap, plan.ReturnInstance, plan.ReturnX, plan.ReturnY, plan.ReturnZ,
                 plan.ReturnO, dungeon->MapId, instanceId, createdTs);
         }
-
-        CharacterDatabase.DirectCommitTransaction(trans);
 
         for (auto const& entry : created)
             entry.first->SendNewItem(entry.second, 1, true, false);
