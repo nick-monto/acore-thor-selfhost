@@ -283,6 +283,56 @@ namespace
         return z;
     }
 
+    bool IsClearSpawnGround(Map* map, float x, float y, float hintZ, float& z)
+    {
+        if (!map)
+            return false;
+
+        float ground = ResolveZ(map, x, y, hintZ);
+        if (!std::isfinite(ground))
+            return false;
+
+        // ResolveZ deliberately ignores vmap so it always returns raw terrain.
+        // Re-query with static and dynamic collision; an object surface above
+        // the terrain means this point is inside a tree, rock, building, or
+        // other doodad and must not be used as a spawn point.
+        float collision = map->GetHeight(PHASEMASK_NORMAL, x, y, hintZ + 1000.0f, true, 2000.0f);
+        if (std::isfinite(collision) && collision > ground + 0.5f)
+            return false;
+
+        z = ground;
+        return true;
+    }
+
+    bool FindSpawnPoint(Map* map, float centerX, float centerY, float hintZ, float radius,
+                        float preferredAngle, float preferredDistance, float& x, float& y, float& z)
+    {
+        for (uint32 attempt = 0; attempt < 12; ++attempt)
+        {
+            float angle = preferredAngle;
+            float distance = preferredDistance;
+            if (attempt > 0)
+            {
+                uint32 ring = (attempt + 1) / 2;
+                float side = (attempt % 2) ? 1.0f : -1.0f;
+                angle += side * 0.18f * float(ring);
+                distance = radius * frand(0.30f, 0.92f);
+            }
+
+            float candidateX = centerX + std::cos(angle) * distance;
+            float candidateY = centerY + std::sin(angle) * distance;
+            float candidateZ = hintZ;
+            if (IsClearSpawnGround(map, candidateX, candidateY, hintZ, candidateZ))
+            {
+                x = candidateX;
+                y = candidateY;
+                z = candidateZ;
+                return true;
+            }
+        }
+        return false;
+    }
+
     void SendPacket(Player* player, std::string const& body)
     {
         if (!IsRealPlayer(player))
@@ -826,9 +876,14 @@ namespace
 
             float angle = 6.28318530718f * float(i) / float(total) + frand(-0.12f, 0.12f);
             float distance = area.radius * frand(0.30f, 0.92f);
-            float x = area.x + std::cos(angle) * distance;
-            float y = area.y + std::sin(angle) * distance;
-            float z = ResolveZ(active.map, x, y, active.z);
+            float x = 0.0f, y = 0.0f, z = 0.0f;
+            if (!FindSpawnPoint(active.map, area.x, area.y, active.z, area.radius,
+                                angle, distance, x, y, z))
+            {
+                LOG_ERROR("module", "mod-faction-invasion: no clear spawn point for {} ({})",
+                          entry, elite ? "elite" : "normal");
+                continue;
+            }
 
             CreatureStatScale scale;
             scale.level = targetLevel;

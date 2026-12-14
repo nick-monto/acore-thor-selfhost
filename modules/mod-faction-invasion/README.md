@@ -15,7 +15,9 @@ one owner-only reward chest; the chest is one tier above the mob loot and its co
    It does **not** touch a `Map` from the world thread.
 2. `AllMapScript::OnMapUpdate` for that player's map consumes the pending start. It picks one of
    the ten themes that has a creature for the target level, then spawns the wave in a ring around
-   the anchor. The timeout and the GM stop use the same map-thread hand-off.
+   the anchor. Each candidate point is checked against static and dynamic collision so trees,
+   rocks, and buildings are rejected and retried instead of spawning a mob inside an object. The
+   timeout and the GM stop use the same map-thread hand-off.
 3. Each mob is a stock rank-0 entry (normal slot) or a generated rank-1 clone at `base + 700000`
    (elite slot). `CreatureStatScale` forces the target level and applies the elite/theme
    multipliers **inside** `Creature::SelectLevel`, so hit tables, avoidance, armour DR, spell
