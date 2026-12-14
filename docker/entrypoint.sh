@@ -117,9 +117,10 @@ init_schemas() {
     # compose network is never 127.0.0.1, and MySQL picks the account by the client's host. The
     # 127.0.0.1 account scripts/thor-install.sh writes is right for a single host and refused here.
     #
-    # CREATE IF NOT EXISTS plus ALTER USER makes this idempotent and keeps the password in step
-    # with DB_PASS across restarts, which is what the mysql image's one-shot MYSQL_PASSWORD cannot
-    # do.
+    # Create the account only when it is absent and alter it only when DB_PASS no longer
+    # authenticates. Running CREATE USER IF NOT EXISTS on every start makes MySQL 8.4 write an
+    # authentication rewrite to the binary log and emit MY-010235; the harmless warning looked
+    # like the database was restarting in a loop.
     #
     # acore_playerbots is deliberately NOT created here. The playerbots module creates its own
     # database and then applies its base SQL (Playerbots.cpp:59-84: ER_BAD_DB_ERROR ->
@@ -128,15 +129,36 @@ init_schemas() {
     # "Table 'acore_playerbots.playerbots_weightscales' doesn't exist". What the module needs from
     # this container is only the grant below, which MySQL accepts for a database that does not exist
     # yet, and AC_DISABLE_INTERACTIVE so its create step does not wait on a question.
-    local user pass
+    local user pass user_exists
     user="$(sql_escape "$DB_USER")"
     pass="$(sql_escape "$DB_PASS")"
     if ! mysql_root <<SQL
 CREATE DATABASE IF NOT EXISTS acore_auth;
 CREATE DATABASE IF NOT EXISTS acore_world;
 CREATE DATABASE IF NOT EXISTS acore_characters;
-CREATE USER IF NOT EXISTS '$user'@'%' IDENTIFIED BY '$pass';
+SQL
+    then
+        die "mysql rejected the schema setup as root@$DB_HOST (is DB_ROOT_PASS the same one the db service was initialised with?)"
+    fi
+
+    user_exists="$(mysql_root -N -B -e "SELECT COUNT(*) FROM mysql.user WHERE user='$user' AND host='%'" 2>/dev/null || printf 0)"
+    if [ "$user_exists" = "0" ]; then
+        if ! mysql_root <<SQL
+CREATE USER '$user'@'%' IDENTIFIED BY '$pass';
+SQL
+        then
+            die "mysql rejected the schema setup as root@$DB_HOST (is DB_ROOT_PASS the same one the db service was initialised with?)"
+        fi
+    elif ! mysql_realm -N -B -e "SELECT 1" >/dev/null 2>&1; then
+        if ! mysql_root <<SQL
 ALTER USER '$user'@'%' IDENTIFIED BY '$pass';
+SQL
+        then
+            die "mysql rejected the schema setup as root@$DB_HOST (is DB_ROOT_PASS the same one the db service was initialised with?)"
+        fi
+    fi
+
+    if ! mysql_root <<SQL
 GRANT ALL PRIVILEGES ON acore_auth.*       TO '$user'@'%';
 GRANT ALL PRIVILEGES ON acore_world.*      TO '$user'@'%';
 GRANT ALL PRIVILEGES ON acore_characters.* TO '$user'@'%';
@@ -188,27 +210,27 @@ ensure_data() {
     log "client data installed in $DATA"
 }
 
-# --- 3b. the loot-bag records in Item.dbc ------------------------------------------------------
-# The worldserver loads Item.dbc once, at startup, and the same start imports the bag items into
-# item_template, so the file has to be patched before run_realm - not after the realm is up, which is
-# what a host-side patch costs: a second boot, and a first boot in which the DB and the DBC disagree.
-# The tool drops its own records before appending them (extend_records), so running it on every start
-# is a no-op rewrite of a 1.4 MiB file rather than a file that grows.
-patch_item_dbc() { # patch_item_dbc - put the 64 bag records into the server's Item.dbc
+# --- 3b. the custom item records in Item.dbc --------------------------------------------------
+# The worldserver loads Item.dbc once, at startup, and the same start imports the custom items
+# into item_template, so the file has to be patched before run_realm - not after the realm is up,
+# which is what a host-side patch costs: a second boot, and a first boot in which the DB and the
+# DBC disagree. The tool drops its own records before appending them (extend_records), so running
+# it on every start is a no-op rewrite of a 1.4 MiB file rather than a file that grows.
+patch_item_dbc() { # patch_item_dbc - put the bag, dungeon-map and rune records into Item.dbc
     local tool="$DBC_PATCH_DIR/item-dbc/patch_item_dbc.py"
     if [ ! -f "$tool" ]; then
-        warn "no $tool in this image, so the bag records are not in Item.dbc"
+        warn "no $tool in this image, so the custom item records are not in Item.dbc"
         return 0
     fi
     if [ ! -f "$DATA/dbc/Item.dbc" ]; then
-        warn "no $DATA/dbc/Item.dbc, so the bag records were not added"
+        warn "no $DATA/dbc/Item.dbc, so the custom item records were not added"
         return 0
     fi
     if python3 "$tool" --dbc "$DATA/dbc/Item.dbc" --server-dbc "$DATA/dbc" --out /tmp/item-dbc >/dev/null 2>&1; then
-        log "Item.dbc: the 64 bag records are in $DATA/dbc/Item.dbc"
+        log "Item.dbc: the custom item records are in $DATA/dbc/Item.dbc"
     else
-        # Not fatal: a realm without them runs, and the bags only lose their DBC half.
-        warn "Item.dbc: the bag records could not be added (python3 or the tool failed)"
+        # Not fatal: a realm without them runs, and the custom items only lose their DBC half.
+        warn "Item.dbc: the custom item records could not be added (python3 or the tool failed)"
     fi
 }
 
