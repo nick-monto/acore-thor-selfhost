@@ -5,7 +5,7 @@ name: server-aarch64
 # The arm64 runner is native, so this is an ordinary-speed build of an aarch64 target.
 #
 # The tarball layout matches what scripts/thor-install.sh expects:
-#     bin/    authserver, worldserver (+ tools), stripped
+#     bin/    authserver, worldserver, stripped
 #     etc/    *.conf.dist and modules/*.conf.dist   (and the built-in _CONF_DIR is /opt/acore/etc)
 #     src/    data/sql/, modules/mod-playerbots/data/sql/,
 #             modules/mod-creature-gear/data/sql/, modules/mod-survivor/data/sql/,
@@ -41,6 +41,8 @@ env:
   PB_REPO: https://github.com/mod-playerbots/mod-playerbots.git
   PB_COMMIT: d750b4b3a50effdf22bedc8032f0e8e5f7cb8091
   PREFIX: /opt/acore
+  # Keep the ccache archive below GitHub's 10 GB repository cache budget.
+  CCACHE_MAXSIZE: 2G
 
 jobs:
   build:
@@ -87,7 +89,7 @@ jobs:
           # never noticed; ubuntu-24.04-arm does not carry liblzma-dev.
           # libicu-dev is for Boost::regex, which does declare it.
           sudo apt-get install -y --no-install-recommends \
-            git cmake ninja-build make gcc g++ clang lld patch \
+            git cmake ninja-build make gcc g++ clang lld patch ccache \
             libboost-all-dev libssl-dev libbz2-dev liblzma-dev zlib1g-dev libzstd-dev \
             libicu-dev libreadline-dev libncurses-dev \
             libmysqlclient-dev unzip zstd patchelf
@@ -128,6 +130,19 @@ jobs:
           patch -p1 -d core < "$GITHUB_WORKSPACE/patches/invasion-stat-scale.patch"
           grep -q "OnCreatureCalculateStatScale" core/src/server/game/Scripting/ScriptDefines/AllCreatureScript.h
 
+      # The pinned core is static across module changes, so a warm ccache lets a
+      # module-only build skip almost all 1871 core translation units. The key
+      # includes the module source hash only so a changed module saves a fresh
+      # cache; restore-keys falls back to the core pin and then the toolchain.
+      - name: Cache ccache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ runner.os }}-${{ runner.arch }}-core-${{ env.CORE_COMMIT }}-${{ hashFiles('modules/**', 'patches/**', 'pins.toml', '.github/workflows/server-aarch64.yml') }}
+          restore-keys: |
+            ccache-${{ runner.os }}-${{ runner.arch }}-core-${{ env.CORE_COMMIT }}-
+            ccache-${{ runner.os }}-${{ runner.arch }}-
+
       - name: Configure
         working-directory: src/core
         run: |
@@ -162,9 +177,12 @@ jobs:
           cmake -S . -B build -G Ninja \
           -DCMAKE_INSTALL_PREFIX="$PREFIX" \
           -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-          -DCMAKE_C_FLAGS_RELWITHDEBINFO="-O2 -g1 -DNDEBUG" \
-          -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="-O2 -g1 -DNDEBUG" \
-            -DAPPS_BUILD=all -DTOOLS_BUILD=all \
+            -DCMAKE_C_FLAGS_RELWITHDEBINFO="-O2 -g1 -DNDEBUG" \
+            -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="-O2 -g1 -DNDEBUG" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld" \
+            -DAPPS_BUILD=all -DTOOLS_BUILD=none \
             -DSCRIPTS=static -DMODULES=static \
             -DBoost_USE_STATIC_LIBS=ON \
             -DWITH_WARNINGS=OFF \
@@ -253,9 +271,8 @@ jobs:
           # releases this targets, and pinning glibc would break a newer rootfs instead.
 
           sudo mkdir -p "$PREFIX/lib"
-          # bin/ holds mmaps-config.yaml beside the executables, and patchelf - like readelf -
-          # only means anything for an ELF file: run 39285821353 failed here with no annotation at
-          # all, because patchelf refused the YAML and set -e took the step down. Select by magic.
+          # patchelf - like readelf - only means anything for an ELF file; select by magic so
+          # a non-ELF file in bin/ is left alone rather than failing the step.
           binaries=()
           for f in "$PREFIX/bin/"*; do
             if [ "$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')" = "7f454c46" ]; then
