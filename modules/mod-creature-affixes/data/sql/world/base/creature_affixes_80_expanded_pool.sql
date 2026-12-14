@@ -136,13 +136,13 @@ VALUES
 ('warded',   1, 'visual', 46933), -- Cosmetic - Arcane Force Shield (Blue)
 ('swift',    1, 'visual', 42901), -- Cosmetic - Combat Whirlwind
 ('blessed',  1, 'visual', 65712), -- Light Essence Aura
-('bear',     0, 'visual', 58837), -- Icebound Fortitude
+('bear',     0, 'visual', 40189), -- Essence of Earth
 ('ox',       1, 'visual', 55845), -- Power Spark
 ('wolf',     1, 'visual', 71949), -- Frenzied Bloodthirst Visual
-('falcon',   1, 'visual', 71348), -- Gusty Prison
-('turtle',   1, 'visual', 70692), -- Shield of the Lich King
+('falcon',   1, 'visual', 40156), -- Essence of Wind
+('turtle',   1, 'visual', 45775), -- Cosmetic - Divine Shield Blue
 ('serpent',  1, 'visual', 20371), -- Tag: Green Glow
-('moon',     1, 'visual', 30888), -- Star Beam
+('moon',     1, 'visual', 32840), -- Beam (Blue) / MoonBeam
 ('boar',     1, 'visual', 65712), -- Light Essence Aura
 ('wraith',   1, 'visual', 47840), -- Cosmetic - Purple Ghost Aura
 ('colossus', 1, 'visual', 52948) -- Wild Growth

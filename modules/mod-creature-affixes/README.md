@@ -117,13 +117,13 @@ base becomes 7.5% and modifiers are 25% rarer. `SizeChance` is independent.
 | Warded | Cosmetic - Arcane Force Shield (Blue) |
 | Swift | Cosmetic - Combat Whirlwind |
 | Blessed | Light Essence Aura |
-| of the Bear | Icebound Fortitude |
+| of the Bear | Essence of Earth |
 | of the Ox | Power Spark |
 | of the Wolf | Frenzied Bloodthirst Visual |
-| of the Falcon | Gusty Prison |
-| of the Turtle | Shield of the Lich King |
+| of the Falcon | Essence of Wind |
+| of the Turtle | Cosmetic - Divine Shield Blue |
 | of the Serpent | Tag: Green Glow |
-| of the Moon | Star Beam |
+| of the Moon | Beam (Blue) |
 | of the Boar | Light Essence Aura |
 | of the Wraith | Cosmetic - Purple Ghost Aura |
 | of the Colossus | Wild Growth |
