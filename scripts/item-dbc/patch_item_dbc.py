@@ -2,7 +2,8 @@
 """Give the client the custom items: extend ``Item.dbc`` and ship it as a patch MPQ.
 
 The records are the loot-bag items (from ``scripts/loot-bags/gen_loot_bags.py``,
-mirrored here) and the rune items (from the SQL that
+mirrored here), the dungeon-map items (from the module SQL
+``dungeon_maps_30_items.sql``) and the rune items (from the SQL that
 ``scripts/runewords/gen_runewords.py`` writes, which is also what the database is
 loaded from).
 
@@ -161,7 +162,22 @@ def default_runeword_sql() -> Path:
         "run scripts/runewords/gen_runewords.py first, or pass --runeword-sql"
     )
 
-RUNE_ROW = re.compile(r"^\((\d+), (\d+), (\d+), '(?:[^'\\]|\\.)*', (\d+), (\d+),")
+ITEM_ROW = re.compile(r"^\s*\((\d+), (\d+), (\d+), '(?:[^'\\]|\\.)*', (\d+), (\d+),")
+
+
+def sql_item_rows(path: Path, label: str) -> list[tuple[int, int, int, int]]:
+    """(entry, class, subclass, displayid) for every item row the SQL writes."""
+    if not path.is_file():
+        raise SystemExit(f"{path} is missing; run the generator first")
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        match = ITEM_ROW.match(line)
+        if match:
+            entry, cls, subclass, display, _quality = (int(match.group(i)) for i in range(1, 6))
+            rows.append((entry, cls, subclass, display))
+    if not rows:
+        raise SystemExit(f"{path} carries no {label} rows")
+    return rows
 
 
 def rune_rows(path: Path | None = None) -> list[tuple[int, int, int, int]]:
@@ -169,15 +185,7 @@ def rune_rows(path: Path | None = None) -> list[tuple[int, int, int, int]]:
     path = path or default_runeword_sql()
     if not path.is_file():
         raise SystemExit(f"{path} is missing; run scripts/runewords/gen_runewords.py first")
-    rows = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        match = RUNE_ROW.match(line)
-        if match:
-            entry, cls, subclass, display, _quality = (int(match.group(i)) for i in range(1, 6))
-            rows.append((entry, cls, subclass, display))
-    if not rows:
-        raise SystemExit(f"{path} carries no rune rows")
-    return rows
+    return sql_item_rows(path, "rune")
 
 
 def rune_records(path: Path | None = None) -> list[tuple[int, ...]]:
@@ -192,6 +200,57 @@ def rune_id_range(path: Path | None = None) -> range:
     ids = [entry for entry, _, _, _ in rune_rows(path)]
     if ids != list(range(ids[0], ids[0] + len(ids))):
         raise SystemExit(f"{path}: rune entries are not a contiguous range")
+    return range(ids[0], ids[0] + len(ids))
+
+
+# ---------------------------------------------------------------------------
+# Dungeon-map records
+# ---------------------------------------------------------------------------
+#
+# The two custom item rows live in mod-dungeon-maps's world SQL. The module
+# directory is copied into the core/artifact as modules/mod-dungeon-maps and
+# fetched beside the item-dbc tools on the device, so the search covers both
+# the repository/device layout and the artifact's src/modules layout.
+
+DUNGEON_MAP_SQL_NAME = "dungeon_maps_30_items.sql"
+DUNGEON_MAP_SQL_HINTS = (
+    Path("modules") / "mod-dungeon-maps" / "data" / "sql" / "world" / "base",
+    Path("src") / "modules" / "mod-dungeon-maps" / "data" / "sql" / "world" / "base",
+)
+
+
+def default_dungeon_map_sql() -> Path:
+    tried = []
+    for root in RUNEWORD_SQL_ROOTS:
+        for hint in DUNGEON_MAP_SQL_HINTS:
+            candidate = root / hint / DUNGEON_MAP_SQL_NAME
+            tried.append(str(candidate))
+            if candidate.is_file():
+                return candidate
+    raise SystemExit(
+        f"cannot find {DUNGEON_MAP_SQL_NAME}; tried:\n  " + "\n  ".join(tried) + "\n"
+        "install mod-dungeon-maps or pass --dungeonmap-sql"
+    )
+
+
+def dungeon_map_rows(path: Path | None = None) -> list[tuple[int, int, int, int]]:
+    """(entry, class, subclass, displayid) for every dungeon-map item."""
+    path = path or default_dungeon_map_sql()
+    return sql_item_rows(path, "dungeon-map")
+
+
+def dungeon_map_records(path: Path | None = None) -> list[tuple[int, ...]]:
+    """One Item.dbc record per dungeon-map item, in id order."""
+    return [
+        (entry, cls, subclass, BAG_SOUND_OVERRIDE, BAG_MATERIAL, display, BAG_INVENTORY_TYPE, BAG_SHEATHE)
+        for entry, cls, subclass, display in dungeon_map_rows(path)
+    ]
+
+
+def dungeon_map_id_range(path: Path | None = None) -> range:
+    ids = [entry for entry, _, _, _ in dungeon_map_rows(path)]
+    if ids != list(range(ids[0], ids[0] + len(ids))):
+        raise SystemExit(f"{path}: dungeon-map entries are not a contiguous range")
     return range(ids[0], ids[0] + len(ids))
 
 
@@ -246,7 +305,7 @@ client_archives = dbc_mpq.client_archives
 first_free_patch_name = dbc_mpq.first_free_patch_name
 
 
-def verify_client(data_dir: Path, ids: range) -> int:
+def verify_client(data_dir: Path, ids) -> int:
     """Report which archive the client reads Item.dbc from, and whether it carries the bags."""
     def carries(data: bytes) -> bool:
         records, _ = parse_dbc(data, "an archive's Item.dbc")
@@ -263,33 +322,39 @@ def patch_target(data_dir: Path) -> Path:
     return dbc_mpq.patch_target(data_dir, MEMBERS)
 
 
-def build(dbc_path: Path, runeword_sql: Path | None = None) -> tuple[bytes, bytes, int]:
+def build(dbc_path: Path, runeword_sql: Path | None = None,
+          dungeonmap_sql: Path | None = None) -> tuple[bytes, bytes, int]:
     gen = load_generator()
     records, strings = read_dbc(dbc_path)
     ours = bag_records(gen)
     ids = bag_id_range(gen)
     if len(ours) != len(ids):
         raise SystemExit(f"{len(ours)} bag records for a range of {len(ids)} ids")
-    # The runes are a second, higher range. Both are dropped in one pass and then
-    # appended in id order: dropping and appending range by range breaks the
-    # file's order on a re-run, because the bags would be appended below runes
-    # that are already there.
+    # Keep both generated ranges and drop all of our records in one pass, then
+    # append every custom record in id order. Dropping and appending range by
+    # range breaks the file's order on a re-run.
     rune_ids = rune_id_range(runeword_sql)
     rune_ours = rune_records(runeword_sql)
-    kept = [record for record in records if record[0] not in ids and record[0] not in rune_ids]
-    if kept and max(record[0] for record in kept) >= ids.start:
+    map_ids = dungeon_map_id_range(dungeonmap_sql)
+    map_ours = dungeon_map_records(dungeonmap_sql)
+    custom_ids = set(ids) | set(rune_ids) | set(map_ids)
+    if len(custom_ids) != len(ids) + len(rune_ids) + len(map_ids):
+        raise SystemExit("the bag, dungeon-map and rune item ranges overlap")
+    kept = [record for record in records if record[0] not in custom_ids]
+    first_id = min(ids.start, map_ids.start, rune_ids.start)
+    if kept and max(record[0] for record in kept) >= first_id:
         raise SystemExit(
-            f"the client's Item.dbc already has entries above {ids.start}; "
+            f"the client's Item.dbc already has entries above {first_id}; "
             f"appending would break the file's id order"
         )
-    extended = kept + ours + rune_ours
+    extended = kept + sorted(ours + map_ours + rune_ours, key=lambda record: record[0])
     patched = write_dbc(extended, strings)
     archive = patch_archive(patched)
     if read_mpq_file(archive, "DBFilesClient\\Item.dbc") != patched:
         raise SystemExit("the archive does not read back as the patched Item.dbc")
     if read_mpq_file(archive, "DBFilesClient/Item.dbc") != patched:
         raise SystemExit("the archive does not find the file through a forward-slash name")
-    return patched, archive, len(ours) + len(rune_ids)
+    return patched, archive, len(ours) + len(map_ids) + len(rune_ids)
 
 
 def main() -> int:
@@ -300,6 +365,8 @@ def main() -> int:
     parser.add_argument("--server-dbc", type=Path, help="the server's data/dbc directory; the patched Item.dbc is copied in")
     parser.add_argument("--runeword-sql", type=Path,
                         help="the generated runewords_10_items.sql (default: search the repository and artifact layouts)")
+    parser.add_argument("--dungeonmap-sql", type=Path,
+                        help="mod-dungeon-maps dungeon_maps_30_items.sql (default: search the repository and artifact layouts)")
     parser.add_argument("--check", action="store_true", help="fail if the files in --out differ from a fresh run")
     parser.add_argument("--verify", action="store_true",
                         help="report whether the client in --client-data reads a patched Item.dbc, and exit")
@@ -311,7 +378,8 @@ def main() -> int:
         if not args.client_data.is_dir():
             raise SystemExit(f"{args.client_data} is not a directory; point --client-data at the client's Data folder")
         gen = load_generator()
-        ids = set(bag_id_range(gen)) | set(rune_id_range(args.runeword_sql))
+        ids = (set(bag_id_range(gen)) | set(dungeon_map_id_range(args.dungeonmap_sql))
+               | set(rune_id_range(args.runeword_sql)))
         return verify_client(args.client_data, ids)
 
     if args.dbc is None:
@@ -319,8 +387,8 @@ def main() -> int:
     if not args.dbc.is_file():
         raise SystemExit(f"{args.dbc} does not exist; it is the client's Item.dbc")
 
-    patched, archive, count = build(args.dbc, args.runeword_sql)
-    print(f"{args.dbc}: {count} custom item records appended (loot bags and runes), {len(patched)} bytes")
+    patched, archive, count = build(args.dbc, args.runeword_sql, args.dungeonmap_sql)
+    print(f"{args.dbc}: {count} custom item records appended (loot bags, dungeon maps and runes), {len(patched)} bytes")
     print(f"archive: {len(archive)} bytes")
 
     if args.check:

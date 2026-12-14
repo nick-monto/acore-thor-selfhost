@@ -326,6 +326,14 @@ $FactionInvasionConfDefaults = @(
     'FactionInvasion.Debug=0'
 )
 
+# mod-dungeon-maps's conf keys with the values its shipped .dist carries.
+$DungeonMapsConfDefaults = @(
+    'DungeonMaps.Enable=1'
+    'DungeonMaps.MapItemEntry=92000'
+    'DungeonMaps.ReturnItemEntry=92001'
+    'DungeonMaps.Debug=0'
+)
+
 # mod-mercenaries's conf keys with the values its shipped .dist carries. Same contract as the
 # survivor list: a key outside its range is silently replaced by the module's own fallback, so
 # Write-Configs() restores it from here. The pool lists (Mercenary.Voice, Mercenary.VoiceLine.*,
@@ -1344,6 +1352,25 @@ function Test-RunewordValueOk {
     }
 }
 
+function Test-DungeonMapsValueOk {
+    <# Test-DungeonMapsValueOk KEY VALUE - true when mod-dungeon-maps accepts VALUE. #>
+    param(
+        [string]$Key,
+        [string]$Value
+    )
+    if ($Value -notmatch '^[0-9]+$') { return $false }
+    $n = [int64]$Value
+    switch -CaseSensitive ($Key) {
+        { $_ -in @('DungeonMaps.Enable', 'DungeonMaps.Debug') } {
+            return ($n -eq 0 -or $n -eq 1)
+        }
+        { $_ -in @('DungeonMaps.MapItemEntry', 'DungeonMaps.ReturnItemEntry') } {
+            return ($n -ge 1 -and $n -le 10000000)
+        }
+        default { return $false }
+    }
+}
+
 function Test-CreatureAffixesValueOk {
     <# Test-CreatureAffixesValueOk KEY VALUE - true when mod-creature-affixes accepts VALUE. #>
     param(
@@ -2069,7 +2096,7 @@ function Write-Configs {
     Step 'Configuration'
     if ($script:DryRun) {
         Log "would write $script:ConfDir\{authserver,worldserver}.conf"
-        Log "would write $script:ConfDir\modules\{playerbots,mod-creature-gear,mod_hardcore,mod-survivor,mod-runewords,mod-creature-affixes,mod-mercenaries}.conf"
+        Log "would write $script:ConfDir\modules\{playerbots,mod-creature-gear,mod_hardcore,mod-survivor,mod-runewords,mod-creature-affixes,mod-faction-invasion,mod-dungeon-maps,mod-mercenaries}.conf"
         Log "would create $script:LogsDir"
         return
     }
@@ -2272,6 +2299,18 @@ function Write-Configs {
             (Get-Conf $fvi 'FactionInvasion.DurationMinutes'), (Get-Conf $fvi 'FactionInvasion.CooldownMinutes'))
     } else {
         Warn "no $moduleConf\mod-faction-invasion.conf.dist - the artifact was built without the module, faction invasions are unavailable"
+    }
+
+    if ((Test-Path -LiteralPath (Join-Path $moduleConf 'mod-dungeon-maps.conf.dist')) -or
+        (Test-Path -LiteralPath (Join-Path $moduleConf 'mod-dungeon-maps.conf'))) {
+        $dm = Get-ConfPair 'modules\mod-dungeon-maps'
+        Set-ConfDefaults -File $dm -Check { param($k, $v) Test-DungeonMapsValueOk -Key $k -Value $v } `
+            -Label 'mod-dungeon-maps.conf' -Defaults $DungeonMapsConfDefaults
+        Log ("mod-dungeon-maps.conf: Enable={0} MapItem={1} ReturnItem={2}" -f `
+            (Get-Conf $dm 'DungeonMaps.Enable'), (Get-Conf $dm 'DungeonMaps.MapItemEntry'), `
+            (Get-Conf $dm 'DungeonMaps.ReturnItemEntry'))
+    } else {
+        Warn "no $moduleConf\mod-dungeon-maps.conf.dist - the artifact was built without the module, dungeon maps are unavailable"
     }
 
     if ((Test-Path -LiteralPath (Join-Path $moduleConf 'mod-mercenaries.conf.dist')) -or
@@ -3106,6 +3145,7 @@ function Get-ItemDbcTool {
         [pscustomobject]@{ Rel = 'scripts/lib/dbc_mpq.py'; Path = (Join-Path (Join-Path $dir 'lib') 'dbc_mpq.py') }
         [pscustomobject]@{ Rel = 'scripts/runewords/gen_runewords.py'; Path = (Join-Path (Join-Path $dir 'runewords') 'gen_runewords.py') }
         [pscustomobject]@{ Rel = 'sql/custom/db_world/runewords_10_items.sql'; Path = (Join-Path (Join-Path $dir 'sql/custom/db_world') 'runewords_10_items.sql') }
+        [pscustomobject]@{ Rel = 'modules/mod-dungeon-maps/data/sql/world/base/dungeon_maps_30_items.sql'; Path = (Join-Path (Join-Path $dir 'modules/mod-dungeon-maps/data/sql/world/base') 'dungeon_maps_30_items.sql') }
     )
     $missing = @($files | Where-Object { -not (Test-Path -LiteralPath $_.Path) })
     if ($script:DryRun) {
@@ -3363,14 +3403,15 @@ function Invoke-Checks {
     $rw = Join-Path $moduleConf 'mod-runewords.conf'
     $ca = Join-Path $moduleConf 'mod-creature-affixes.conf'
     $fvi = Join-Path $moduleConf 'mod-faction-invasion.conf'
+    $dm = Join-Path $moduleConf 'mod-dungeon-maps.conf'
     $pw = Join-Path $moduleConf 'mod-mercenaries.conf'
-    $confFiles = @($ws, $as, $pb, $cg, $hc, $sv, $rw, $ca, $fvi, $pw)
+    $confFiles = @($ws, $as, $pb, $cg, $hc, $sv, $rw, $ca, $fvi, $dm, $pw)
     $confMissing = @()
     foreach ($file in $confFiles) {
         if (-not (Test-Path -LiteralPath $file)) { $confMissing += $file }
     }
     if ($confMissing.Count -eq 0) {
-        Ok 'configs present: worldserver.conf, authserver.conf, modules\playerbots.conf, modules\mod-creature-gear.conf, modules\mod_hardcore.conf, modules\mod-survivor.conf, modules\mod-runewords.conf, modules\mod-creature-affixes.conf, modules\mod-faction-invasion.conf, modules\mod-mercenaries.conf'
+        Ok 'configs present: worldserver.conf, authserver.conf, modules\playerbots.conf, modules\mod-creature-gear.conf, modules\mod_hardcore.conf, modules\mod-survivor.conf, modules\mod-runewords.conf, modules\mod-creature-affixes.conf, modules\mod-faction-invasion.conf, modules\mod-dungeon-maps.conf, modules\mod-mercenaries.conf'
     } else {
         Bad ("configs incomplete, missing: {0}" -f ($confMissing -join ', '))
         if ($Fix) {
@@ -3579,6 +3620,31 @@ function Invoke-Checks {
         }
     }
 
+    if (Test-Path -LiteralPath $dm) {
+        $dmAbsent = @()
+        $dmBad = @()
+        foreach ($default in $DungeonMapsConfDefaults) {
+            $eq = $default.IndexOf('=')
+            $key = $default.Substring(0, $eq)
+            $value = Get-Conf $dm $key
+            if ($value -eq '') { $dmAbsent += $key }
+            elseif (-not (Test-DungeonMapsValueOk -Key $key -Value $value)) { $dmBad += ("{0}={1}" -f $key, $value) }
+        }
+        if ($dmAbsent.Count -eq 0 -and $dmBad.Count -eq 0) {
+            Ok ("mod-dungeon-maps.conf: Enable={0} MapItem={1} ReturnItem={2}" -f `
+                (Get-Conf $dm 'DungeonMaps.Enable'), (Get-Conf $dm 'DungeonMaps.MapItemEntry'), `
+                (Get-Conf $dm 'DungeonMaps.ReturnItemEntry'))
+        } else {
+            if ($dmBad.Count -gt 0) { Bad ("mod-dungeon-maps.conf: unusable value(s): {0}" -f ($dmBad -join ' ')) }
+            if ($dmAbsent.Count -gt 0) { Bad ("mod-dungeon-maps.conf: key(s) the live file predates: {0} (-Repair appends the shipped defaults)" -f ($dmAbsent -join ' ')) }
+            if ($Fix) {
+                $script:Fixes = $script:Fixes + 1
+                Set-ConfDefaults -File $dm -Check { param($k, $v) Test-DungeonMapsValueOk -Key $k -Value $v } `
+                    -Label 'mod-dungeon-maps.conf' -Defaults $DungeonMapsConfDefaults
+            }
+        }
+    }
+
     if ((Test-Path -LiteralPath $pw) -and ((Test-Path -LiteralPath (Join-Path $moduleConf 'mod-pawn.conf')) -or
         (Test-Path -LiteralPath (Join-Path $moduleConf 'mod-pawn.conf.dist')))) {
         # The core loads every modules\*.conf, so the old file from the module's previous name
@@ -3762,6 +3828,7 @@ function Invoke-Checks {
         (Join-Path $script:SrcDir 'modules\mod-survivor\data\sql')
         (Join-Path $script:SrcDir 'modules\mod-creature-affixes\data\sql')
         (Join-Path $script:SrcDir 'modules\mod-faction-invasion\data\sql')
+        (Join-Path $script:SrcDir 'modules\mod-dungeon-maps\data\sql')
     )
     foreach ($path in $sqlSources) {
         if (Test-Path -LiteralPath $path) {

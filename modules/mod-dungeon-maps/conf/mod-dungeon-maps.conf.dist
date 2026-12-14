@@ -1,0 +1,40 @@
+[worldserver]
+
+########################################
+# mod-dungeon-maps configuration
+########################################
+#
+# Dungeon-map definitions live in `mod_dungeon_maps_dungeon`. Phase 3 adds
+# Hearthstone-cast item use, fresh instance entry, and per-player return items;
+# creature scaling is added by a later phase.
+#
+
+#
+#    DungeonMaps.Enable
+#        Master on/off switch.
+#        Default: 1
+#
+DungeonMaps.Enable = 1
+
+#
+#    DungeonMaps.MapItemEntry
+#        Custom item template for a dungeon map. 92000 is defined in
+#        data/sql/world/base/dungeon_maps_30_items.sql and Item.dbc.
+#        Default: 92000
+#
+DungeonMaps.MapItemEntry = 92000
+
+#
+#    DungeonMaps.ReturnItemEntry
+#        Custom item template for the per-player return item. 92001 is defined
+#        in data/sql/world/base/dungeon_maps_30_items.sql and Item.dbc.
+#        Default: 92001
+#
+DungeonMaps.ReturnItemEntry = 92001
+
+#
+#    DungeonMaps.Debug
+#        1 = write module debug lines.
+#        Default: 0
+#
+DungeonMaps.Debug = 0

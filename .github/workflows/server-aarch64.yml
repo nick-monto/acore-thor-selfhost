@@ -117,6 +117,7 @@ jobs:
           cp -a "$GITHUB_WORKSPACE/modules/mod-runewords" core/modules/mod-runewords
           cp -a "$GITHUB_WORKSPACE/modules/mod-creature-affixes" core/modules/mod-creature-affixes
           cp -a "$GITHUB_WORKSPACE/modules/mod-faction-invasion" core/modules/mod-faction-invasion
+          cp -a "$GITHUB_WORKSPACE/modules/mod-dungeon-maps" core/modules/mod-dungeon-maps
           # The player-centric distribution mode lives on top of the pinned module commit. The
           # patch is maintained here so the upstream pin stays exact; a bad patch fails the build.
           patch -p1 -d core/modules/mod-playerbots < "$GITHUB_WORKSPACE/patches/playerbots-player-centric.patch"
@@ -213,6 +214,8 @@ jobs:
           # the shipped value, so a build that dropped the module is caught here rather than in game.
           test -f "$PREFIX/etc/modules/mod-faction-invasion.conf.dist"
           grep -q '^FactionInvasion.Enable = 1$' "$PREFIX/etc/modules/mod-faction-invasion.conf.dist"
+          test -f "$PREFIX/etc/modules/mod-dungeon-maps.conf.dist"
+          grep -q '^DungeonMaps.Enable = 1$' "$PREFIX/etc/modules/mod-dungeon-maps.conf.dist"
           # And for the mercenary module: its conf is installed and carries a switch, a temperament
           # pool, the picker's pool keys and the expansion's headline defaults, so a build that
           # dropped the module, its conf or one of the new keys fails here.
@@ -369,13 +372,15 @@ jobs:
                         "$PREFIX/src/modules/mod-creature-gear/data" \
                         "$PREFIX/src/modules/mod-survivor/data" \
                         "$PREFIX/src/modules/mod-creature-affixes/data" \
-                        "$PREFIX/src/modules/mod-faction-invasion/data"
+                        "$PREFIX/src/modules/mod-faction-invasion/data" \
+                        "$PREFIX/src/modules/mod-dungeon-maps/data"
           sudo cp -a src/core/data/sql "$PREFIX/src/data/sql"
           sudo cp -a src/playerbots/data/sql "$PREFIX/src/modules/mod-playerbots/data/sql"
           sudo cp -a src/core/modules/mod-creature-gear/data/sql "$PREFIX/src/modules/mod-creature-gear/data/sql"
           sudo cp -a src/core/modules/mod-survivor/data/sql "$PREFIX/src/modules/mod-survivor/data/sql"
           sudo cp -a src/core/modules/mod-creature-affixes/data/sql "$PREFIX/src/modules/mod-creature-affixes/data/sql"
           sudo cp -a src/core/modules/mod-faction-invasion/data/sql "$PREFIX/src/modules/mod-faction-invasion/data/sql"
+          sudo cp -a src/core/modules/mod-dungeon-maps/data/sql "$PREFIX/src/modules/mod-dungeon-maps/data/sql"
           # The CUSTOM slot is already registered in the base database
           # (data/sql/base/db_world/updates_include.sql), so these files ride in
           # under the core's own data/sql/custom/db_world directory.
@@ -384,7 +389,7 @@ jobs:
 
           # check the layout instead of trusting the copies: one level wrong here and the DB
           # updater finds nothing to apply.
-          for d in data/sql modules/mod-playerbots/data/sql modules/mod-creature-gear/data/sql modules/mod-survivor/data/sql modules/mod-creature-affixes/data/sql modules/mod-faction-invasion/data/sql data/sql/custom/db_world; do
+          for d in data/sql modules/mod-playerbots/data/sql modules/mod-creature-gear/data/sql modules/mod-survivor/data/sql modules/mod-creature-affixes/data/sql modules/mod-faction-invasion/data/sql modules/mod-dungeon-maps/data/sql data/sql/custom/db_world; do
             n=$(find "$PREFIX/src/$d" -name '*.sql' | wc -l)
             echo "$d: $n .sql files"
             if [ "$n" -eq 0 ]; then

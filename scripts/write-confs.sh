@@ -86,6 +86,13 @@ FACTION_INVASION_CONF_DEFAULTS=(
     "FactionInvasion.Announce=1"
     "FactionInvasion.Debug=0"
 )
+# mod-dungeon-maps's conf keys with the values its shipped .dist carries.
+DUNGEON_MAPS_CONF_DEFAULTS=(
+    "DungeonMaps.Enable=1"
+    "DungeonMaps.MapItemEntry=92000"
+    "DungeonMaps.ReturnItemEntry=92001"
+    "DungeonMaps.Debug=0"
+)
 # mod-mercenaries's conf keys with the values its shipped .dist carries, as KEY=DEFAULT. Same
 # contract as the survivor list: a key outside its range is silently replaced by the module's own
 # fallback, so wc_write_all() restores it from here.
@@ -302,6 +309,18 @@ faction_invasion_value_ok() {   # faction_invasion_value_ok KEY VALUE - true whe
             [ "$val" -ge 1 ] && [ "$val" -le 10000000 ] ;;
         FactionInvasion.ChestLifetimeMinutes|FactionInvasion.WinnerGraceMinutes)
             [ "$val" -ge 0 ] && [ "$val" -le 1440 ] ;;
+        *) return 1 ;;
+    esac
+}
+
+dungeon_maps_value_ok() {   # dungeon_maps_value_ok KEY VALUE - true when VALUE is one the module accepts
+    local key="$1" val="$2"
+    case "$val" in ''|*[!0-9]*) return 1 ;; esac
+    case "$key" in
+        DungeonMaps.Enable|DungeonMaps.Debug)
+            [ "$val" -eq 0 ] || [ "$val" -eq 1 ] ;;
+        DungeonMaps.MapItemEntry|DungeonMaps.ReturnItemEntry)
+            [ "$val" -ge 1 ] && [ "$val" -le 10000000 ] ;;
         *) return 1 ;;
     esac
 }
@@ -583,6 +602,13 @@ wc_write_all() {
         wc_log "mod-faction-invasion.conf: Enable=$(wc_get_conf "$fvi" FactionInvasion.Enable) Chance=$(wc_get_conf "$fvi" FactionInvasion.ChancePercent)% Duration=$(wc_get_conf "$fvi" FactionInvasion.DurationMinutes)m Cooldown=$(wc_get_conf "$fvi" FactionInvasion.CooldownMinutes)m"
     else
         wc_warn "no $WC_CONF_DIR/modules/mod-faction-invasion.conf.dist - the artifact was built without the module, faction invasions are unavailable"
+    fi
+    if [ -f "$WC_CONF_DIR/modules/mod-dungeon-maps.conf.dist" ] || [ -f "$WC_CONF_DIR/modules/mod-dungeon-maps.conf" ]; then
+        dm="$(wc_conf_pair "$WC_CONF_DIR" modules/mod-dungeon-maps)"
+        conf_defaults "$dm" dungeon_maps_value_ok mod-dungeon-maps.conf "${DUNGEON_MAPS_CONF_DEFAULTS[@]}"
+        wc_log "mod-dungeon-maps.conf: Enable=$(wc_get_conf "$dm" DungeonMaps.Enable) MapItem=$(wc_get_conf "$dm" DungeonMaps.MapItemEntry) ReturnItem=$(wc_get_conf "$dm" DungeonMaps.ReturnItemEntry)"
+    else
+        wc_warn "no $WC_CONF_DIR/modules/mod-dungeon-maps.conf.dist - the artifact was built without the module, dungeon maps are unavailable"
     fi
     if [ -f "$WC_CONF_DIR/modules/mod-mercenaries.conf.dist" ] || [ -f "$WC_CONF_DIR/modules/mod-mercenaries.conf" ]; then
         pw="$(wc_conf_pair "$WC_CONF_DIR" modules/mod-mercenaries)"

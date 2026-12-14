@@ -67,8 +67,9 @@ CORE_REPO="https://github.com/mod-playerbots/azerothcore-wotlk"
 CORE_COMMIT="8a4e76eac8c4ccebf547113afe7b51d6c3e91641"
 PB_REPO="https://github.com/mod-playerbots/mod-playerbots"
 PB_COMMIT="d750b4b3a50effdf22bedc8032f0e8e5f7cb8091"
-# mod-creature-gear, mod-hardcore, mod-survivor, mod-mercenaries, mod-runewords and
-# mod-creature-affixes live in *this* repository (modules/), not in repositories of their own, so
+# mod-creature-gear, mod-hardcore, mod-survivor, mod-mercenaries, mod-runewords,
+# mod-creature-affixes, mod-faction-invasion and mod-dungeon-maps live in *this* repository
+# (modules/), not in repositories of their own, so
 # --from-source has to fetch this one's tarball as well when the script is installed from a copy of
 # the repo. --github-token (THOR_GH_TOKEN) is what makes that work while private.
 SELF_REPO="nick-monto/acore-thor-selfhost"
@@ -1113,7 +1114,7 @@ fetch_item_dbc_tools() {   # fetch_item_dbc_tools DIR - refresh the python files
     # for the runes' records. The rune generator rides the list too, because regenerating that SQL
     # is a host-side step and the pinned checkout it needs is not on the device. A missing lib or
     # SQL breaks the patch, so they are fetched here rather than only by the item-dbc stage.
-    local files="scripts/item-dbc/patch_item_dbc.py scripts/loot-bags/gen_loot_bags.py scripts/lib/dbc_mpq.py scripts/runewords/gen_runewords.py sql/custom/db_world/runewords_10_items.sql"
+    local files="scripts/item-dbc/patch_item_dbc.py scripts/loot-bags/gen_loot_bags.py scripts/lib/dbc_mpq.py scripts/runewords/gen_runewords.py sql/custom/db_world/runewords_10_items.sql modules/mod-dungeon-maps/data/sql/world/base/dungeon_maps_30_items.sql"
     if [ "$CHECK" = 1 ]; then
         note "fetch $files from $SELF_REPO@$SELF_REF into $base"
         return 0
@@ -1160,7 +1161,8 @@ fetch_item_dbc_tools() {   # fetch_item_dbc_tools DIR - refresh the python files
     done
     [ -f "$base/item-dbc/patch_item_dbc.py" ] && [ -f "$base/loot-bags/gen_loot_bags.py" ] &&
         [ -f "$base/lib/dbc_mpq.py" ] && [ -f "$base/runewords/gen_runewords.py" ] &&
-        [ -f "$base/sql/custom/db_world/runewords_10_items.sql" ]
+        [ -f "$base/sql/custom/db_world/runewords_10_items.sql" ] &&
+        [ -f "$base/modules/mod-dungeon-maps/data/sql/world/base/dungeon_maps_30_items.sql" ]
 }
 
 apply_item_dbc_patch() {   # the server's Item.dbc, then the client's, if a client can be found
@@ -1544,7 +1546,7 @@ fetch_server() {
         step "Building from source (hours - the prebuilt artifact exists to avoid this)"
         if [ "$CHECK" = 1 ]; then
             log "would clone $CORE_REPO@$CORE_COMMIT + $PB_REPO@$PB_COMMIT into $ROOT/src-build and install into $ROOT"
-            log "would fetch $SELF_REPO@$SELF_REF as a tarball for modules/mod-creature-gear, modules/mod-hardcore, modules/mod-survivor, modules/mod-mercenaries, modules/mod-runewords, modules/mod-creature-affixes, modules/mod-faction-invasion, sql/custom/db_world, patches/playerbots-player-centric.patch and patches/invasion-stat-scale.patch"
+            log "would fetch $SELF_REPO@$SELF_REF as a tarball for modules/mod-creature-gear, modules/mod-hardcore, modules/mod-survivor, modules/mod-mercenaries, modules/mod-runewords, modules/mod-creature-affixes, modules/mod-faction-invasion, modules/mod-dungeon-maps, sql/custom/db_world, patches/playerbots-player-centric.patch and patches/invasion-stat-scale.patch"
             return 0
         fi
         local src="$ROOT/src-build"
@@ -1665,7 +1667,8 @@ fetch_self_module() {   # fetch_self_module DEST-PARENT SQL-PARENT - this repo's
         '*/modules/mod-creature-gear*' '*/modules/mod-hardcore*' \
         '*/modules/mod-survivor*' '*/modules/mod-mercenaries*' '*/modules/mod-runewords*' \
         '*/modules/mod-creature-affixes*' '*/modules/mod-faction-invasion*' \
-        || { rm -f "$tarball"; die "cannot extract modules/mod-creature-gear, modules/mod-hardcore, modules/mod-survivor, modules/mod-mercenaries, modules/mod-runewords, modules/mod-creature-affixes and modules/mod-faction-invasion out of $SELF_REPO@$SELF_REF"; }
+        '*/modules/mod-dungeon-maps*' \
+        || { rm -f "$tarball"; die "cannot extract modules/mod-creature-gear, modules/mod-hardcore, modules/mod-survivor, modules/mod-mercenaries, modules/mod-runewords, modules/mod-creature-affixes, modules/mod-faction-invasion and modules/mod-dungeon-maps out of $SELF_REPO@$SELF_REF"; }
     if [ -n "$sql_parent" ]; then
         # Same strip: "<repo>-<ref>/sql/custom/db_world/..." becomes
         # "<sql_parent>/custom/db_world/...", which is the CUSTOM include the base
@@ -1704,7 +1707,9 @@ fetch_self_module() {   # fetch_self_module DEST-PARENT SQL-PARENT - this repo's
         || die "$SELF_REPO@$SELF_REF carries no modules/mod-creature-affixes (wrong SELF_REF?)"
     [ -d "$parent/mod-faction-invasion" ] \
         || die "$SELF_REPO@$SELF_REF carries no modules/mod-faction-invasion (wrong SELF_REF?)"
-    log "source at $parent/mod-creature-gear, $parent/mod-hardcore, $parent/mod-survivor, $parent/mod-mercenaries, $parent/mod-runewords, $parent/mod-creature-affixes and $parent/mod-faction-invasion"
+    [ -d "$parent/mod-dungeon-maps" ] \
+        || die "$SELF_REPO@$SELF_REF carries no modules/mod-dungeon-maps (wrong SELF_REF?)"
+    log "source at $parent/mod-creature-gear, $parent/mod-hardcore, $parent/mod-survivor, $parent/mod-mercenaries, $parent/mod-runewords, $parent/mod-creature-affixes, $parent/mod-faction-invasion and $parent/mod-dungeon-maps"
     [ -n "$sql_parent" ] && log "custom sql at $sql_parent/custom/db_world"
     return 0
 }
@@ -1899,7 +1904,7 @@ SQL
 write_configs() {
     step "Configuration"
     if [ "$CHECK" = 1 ]; then
-        log "would write $CONF_DIR/{authserver,worldserver}.conf, $CONF_DIR/modules/{playerbots,mod-creature-gear,mod_hardcore,mod-survivor,mod-runewords,mod-creature-affixes,mod-faction-invasion,mod-mercenaries}.conf and $ROOT/logs"
+        log "would write $CONF_DIR/{authserver,worldserver}.conf, $CONF_DIR/modules/{playerbots,mod-creature-gear,mod_hardcore,mod-survivor,mod-runewords,mod-creature-affixes,mod-faction-invasion,mod-dungeon-maps,mod-mercenaries}.conf and $ROOT/logs"
         return 0
     fi
     [ -n "$BIN_DIR" ] || layout_check
@@ -2256,11 +2261,12 @@ run_checks() {   # run_checks FIX(0|1)
     local rw="$CONF_DIR/modules/mod-runewords.conf"
     local ca="$CONF_DIR/modules/mod-creature-affixes.conf"
     local fvi="$CONF_DIR/modules/mod-faction-invasion.conf"
+    local dm="$CONF_DIR/modules/mod-dungeon-maps.conf"
     local pw="$CONF_DIR/modules/mod-mercenaries.conf"
-    if [ -f "$ws" ] && [ -f "$as" ] && [ -f "$pb" ] && [ -f "$cg" ] && [ -f "$hc" ] && [ -f "$sv" ] && [ -f "$rw" ] && [ -f "$ca" ] && [ -f "$fvi" ] && [ -f "$pw" ]; then
-        ok "configs present: worldserver.conf, authserver.conf, modules/playerbots.conf, modules/mod-creature-gear.conf, modules/mod_hardcore.conf, modules/mod-survivor.conf, modules/mod-runewords.conf, modules/mod-creature-affixes.conf, modules/mod-faction-invasion.conf, modules/mod-mercenaries.conf"
+    if [ -f "$ws" ] && [ -f "$as" ] && [ -f "$pb" ] && [ -f "$cg" ] && [ -f "$hc" ] && [ -f "$sv" ] && [ -f "$rw" ] && [ -f "$ca" ] && [ -f "$fvi" ] && [ -f "$dm" ] && [ -f "$pw" ]; then
+        ok "configs present: worldserver.conf, authserver.conf, modules/playerbots.conf, modules/mod-creature-gear.conf, modules/mod_hardcore.conf, modules/mod-survivor.conf, modules/mod-runewords.conf, modules/mod-creature-affixes.conf, modules/mod-faction-invasion.conf, modules/mod-dungeon-maps.conf, modules/mod-mercenaries.conf"
     else
-        bad "configs incomplete (worldserver.conf/authserver.conf/modules/playerbots.conf/modules/mod-creature-gear.conf/modules/mod_hardcore.conf/modules/mod-survivor.conf/modules/mod-runewords.conf/modules/mod-creature-affixes.conf/modules/mod-faction-invasion.conf/modules/mod-mercenaries.conf)"
+        bad "configs incomplete (worldserver.conf/authserver.conf/modules/playerbots.conf/modules/mod-creature-gear.conf/modules/mod_hardcore.conf/modules/mod-survivor.conf/modules/mod-runewords.conf/modules/mod-creature-affixes.conf/modules/mod-faction-invasion.conf/modules/mod-dungeon-maps.conf/modules/mod-mercenaries.conf)"
         if [ "$fix" = 1 ]; then FIXES=$((FIXES + 1)); warn "rewriting the configs"; write_configs || true; fi
     fi
     local key problems=0
@@ -2443,6 +2449,25 @@ run_checks() {   # run_checks FIX(0|1)
             fi
         fi
     fi
+    if [ -f "$dm" ] && load_conf_lib 1; then
+        local dm_default dm_key dm_val dm_bad="" dm_absent=""
+        for dm_default in "${DUNGEON_MAPS_CONF_DEFAULTS[@]}"; do
+            dm_key="${dm_default%%=*}"
+            dm_val="$(conf_get "$dm" "$dm_key")"
+            if [ -z "$dm_val" ]; then dm_absent="$dm_absent $dm_key"
+            elif ! dungeon_maps_value_ok "$dm_key" "$dm_val"; then dm_bad="$dm_bad $dm_key=$dm_val"; fi
+        done
+        if [ -z "$dm_bad" ] && [ -z "$dm_absent" ]; then
+            ok "mod-dungeon-maps.conf: Enable=$(conf_get "$dm" DungeonMaps.Enable) MapItem=$(conf_get "$dm" DungeonMaps.MapItemEntry) ReturnItem=$(conf_get "$dm" DungeonMaps.ReturnItemEntry)"
+        else
+            if [ -n "$dm_bad" ]; then bad "mod-dungeon-maps.conf: unusable value(s):$dm_bad"; fi
+            if [ -n "$dm_absent" ]; then bad "mod-dungeon-maps.conf: key(s) the live file predates:$dm_absent (the artifact ships them; --repair appends the shipped defaults)"; fi
+            if [ "$fix" = 1 ]; then
+                FIXES=$((FIXES + 1))
+                conf_defaults "$dm" dungeon_maps_value_ok mod-dungeon-maps.conf "${DUNGEON_MAPS_CONF_DEFAULTS[@]}"
+            fi
+        fi
+    fi
     if [ -f "$CONF_DIR/modules/mod-mercenaries.conf" ] &&
        { [ -f "$CONF_DIR/modules/mod-pawn.conf" ] || [ -f "$CONF_DIR/modules/mod-pawn.conf.dist" ]; }; then
         # The module was mod-pawn before it was mod-mercenaries. The core loads every modules/*.conf,
@@ -2590,7 +2615,7 @@ run_checks() {   # run_checks FIX(0|1)
             if [ "$fix" = 1 ]; then FIXES=$((FIXES + 1)); ensure_client_data || true; fi
         fi
     done
-    for d in "$SRC_DIR/data/sql" "$SRC_DIR/modules/mod-playerbots/data/sql" "$SRC_DIR/modules/mod-creature-gear/data/sql" "$SRC_DIR/modules/mod-survivor/data/sql" "$SRC_DIR/modules/mod-creature-affixes/data/sql" "$SRC_DIR/modules/mod-faction-invasion/data/sql"; do
+    for d in "$SRC_DIR/data/sql" "$SRC_DIR/modules/mod-playerbots/data/sql" "$SRC_DIR/modules/mod-creature-gear/data/sql" "$SRC_DIR/modules/mod-survivor/data/sql" "$SRC_DIR/modules/mod-creature-affixes/data/sql" "$SRC_DIR/modules/mod-faction-invasion/data/sql" "$SRC_DIR/modules/mod-dungeon-maps/data/sql"; do
         if [ -d "$d" ]; then ok "sql sources: $d"; else
             bad "sql sources missing: $d (the DB updater cannot run)"
             if [ "$fix" = 1 ]; then warn "re-run the install to restore them: bash thor-install.sh --force"; fi

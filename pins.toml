@@ -79,6 +79,14 @@ ref = "main"                                                # SELF_REF in thor-i
 # patches/invasion-stat-scale.patch: CreatureStatScale and OnCreatureCalculateStatScale are how a
 # spawn gets its level, health, damage, armour and spell power without changing the creature entry.
 
+[module.dungeon_maps]
+repo = "https://github.com/nick-monto/acore-thor-selfhost"   # in-repo module, not a clone of its own
+path = "modules/mod-dungeon-maps"                            # loader symbol Addmod_dungeon_mapsScripts()
+ref = "main"                                                 # SELF_REF in thor-install.sh (overridable)
+# The three server workflows copy this module out of their checkout of this repo, and
+# thor-install.sh --from-source fetches the same tree as a tarball. It ships the Deadmines
+# definition row and the custom map/return item templates in data/sql/world/base.
+
 [data.client_data]
 url = "https://github.com/wowgaming/client-data/releases/download/v20.0/data.zip"
 size = 1196168257
