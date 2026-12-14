@@ -28,9 +28,10 @@ one owner-only reward chest; the chest is one tier above the mob loot and its co
 4. The ground carrier is the stock Invisible Stalker (entry 15214), set hostile, rooted and
    non-attackable, casting a stock persistent-area spell (Blight, Consecrated, Blizzard, ...).
    The first patch is always centered on the dynamic invasion point; clustered themes add extra
-   patches around it. Four to six themed accent gameobjects (banners, totems, skull piles,
-   cauldrons, nests, shrines, ...) are placed around the camp from stock display models and are
-   deleted when the event ends.
+   patches around it. A single themed arrival spawner (a soul portal, summoning portal, rift,
+   nest, brazier, shrine, altar, ...) appears at the center for 30 seconds. Four to six themed
+   accent gameobjects (banners, totems, skull piles, cauldrons, nests, shrines, ...) are placed
+   around the camp from stock display models and are deleted when the event ends.
 5. `OnAfterLootTemplateProcess` replaces the stock mob loot with the generated bracket/difficulty
    pool. `OnUnitDeath` writes the mob's coin after the core's `generateMoneyLoot` and records the
    killing blow. The first real player to empty the wave wins; ties go to the earlier last-kill
@@ -70,14 +71,14 @@ applies it with `apply_core_patch`.
 
 | File | Content |
 |---|---|
-| `faction_invasion_10_schema.sql` | the eight world tables, `CREATE TABLE IF NOT EXISTS` |
+| `faction_invasion_10_schema.sql` | the nine world tables, `CREATE TABLE IF NOT EXISTS` |
 | `faction_invasion_20_themes.sql` | the ten themes and their stat modifier + marker aura |
 | `faction_invasion_30_creatures.sql` | theme x level band x base/elite entry |
 | `faction_invasion_40_areas.sql` | 80 region seeds (four dispersed seeds per zone) |
 | `faction_invasion_50_ground.sql` | the stock ground spell per theme |
 | `faction_invasion_60_loot.sql` | item pools, roll plans and money |
-| `faction_invasion_70_elite_clones.sql` | 267 rank-1 clones (`base + 700000`) and their model/spell/equip/addon/movement/resistance rows |
-| `faction_invasion_80_objects.sql` | the reward chest, 21 accent templates and the theme-to-accent mapping |
+| `faction_invasion_70_elite_clones.sql` | 300 rank-1 clones (`base + 700000`) and their model/spell/equip/addon/movement/resistance rows |
+| `faction_invasion_80_objects.sql` | the reward chest, 10 arrival spawner templates, 21 accent templates and the theme mappings |
 
 `faction_invasion_40_areas.sql` expands the curated zone list into four spatially separated
 seeds per zone from the pinned core's `creature` and `gameobject` spawns. The module uses those
@@ -123,10 +124,11 @@ creature to the target level, so those out-of-band picks still get level-appropr
 
 - `.invasion start` — GM: start a wave in the player's zone immediately (queued to the map thread).
 - `.invasion stop` — GM: end the active wave without a chest.
-- `.invasion complete` — GM: finish the active wave as a victory, despawning remaining mobs and
+- `.invasion complete` - GM: finish the active wave as a victory, despawning remaining mobs and
   granting the chest to the command player for testing the completion path.
-- `.invasion status` — show the active event.
-- `.invasion` has `SEC_PLAYER` on `status`; `start`/`stop`/`complete` require `SEC_GAMEMASTER`.
+- `.invasion teleport` - GM: teleport the command player to the active invasion's center.
+- `.invasion status` - show the active event.
+- `.invasion` has `SEC_PLAYER` on `status`; `start`/`stop`/`complete`/`teleport` require `SEC_GAMEMASTER`.
 - `/invasion` — open the current invasion's zone map; `/invasion test` asks the server for the current state.
 
 The add-on is installed by `acore-thor-launcher` as `Interface/AddOns/Invasion` (assets under

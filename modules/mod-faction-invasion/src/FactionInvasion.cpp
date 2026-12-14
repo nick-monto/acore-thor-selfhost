@@ -122,6 +122,12 @@ namespace
         uint32 weight = 1;
     };
 
+    struct SpawnerRow
+    {
+        uint32 entry = 0;
+        uint32 durationMs = 30000;
+    };
+
     struct LootRow
     {
         uint8 bracket = 1;
@@ -233,6 +239,7 @@ namespace
     std::vector<Area> _areas;
     std::unordered_map<std::string, std::vector<GroundRow>> _ground;
     std::unordered_map<std::string, std::vector<AccentRow>> _accents;
+    std::unordered_map<std::string, SpawnerRow> _spawners;
     std::map<std::pair<uint8, uint8>, std::vector<LootRow>> _lootMob;
     std::map<std::pair<uint8, uint8>, std::vector<LootRow>> _lootChest;
     std::map<uint8, std::map<std::string, std::vector<uint32>>> _pools;
@@ -859,6 +866,31 @@ namespace
         }
     }
 
+    void SpawnArrival(Map* map, Event& event, Theme const& theme)
+    {
+        auto it = _spawners.find(theme.key);
+        if (!map || it == _spawners.end() || !it->second.entry || !it->second.durationMs)
+            return;
+
+        SpawnerRow const& spawner = it->second;
+        float z = ResolveZ(map, event.x, event.y, event.z);
+        GameObject* go = map->SummonGameObject(spawner.entry, event.x, event.y, z,
+                                               0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                               std::max<uint32>(1, spawner.durationMs / 1000));
+        if (!go)
+        {
+            LOG_ERROR("module", "mod-faction-invasion: arrival {} failed for theme {}",
+                      spawner.entry, theme.key);
+            return;
+        }
+
+        event.accents.push_back(go->GetGUID().GetRawValue());
+        if (_config.Debug)
+            LOG_DEBUG("module", "mod-faction-invasion: arrival {} spawned for theme {} at {:.1f},{:.1f}",
+                      spawner.entry, theme.key, event.x, event.y);
+    }
+
+
     void DespawnChestBeacon(Map* map, uint64 chestRaw)
     {
         uint64 beacon = 0;
@@ -1162,6 +1194,7 @@ namespace
         }
 
         SpawnAccents(active.map, active, *theme, durationMs);
+        SpawnArrival(active.map, active, *theme);
 
         bool allDead = false;
         {
@@ -1236,6 +1269,7 @@ namespace FactionInvasion
         _areas.clear();
         _ground.clear();
         _accents.clear();
+        _spawners.clear();
         _lootMob.clear();
         _lootChest.clear();
         _pools.clear();
@@ -1332,6 +1366,20 @@ namespace FactionInvasion
                 row.weight = fields[2].Get<uint32>();
                 if (row.entry && row.weight)
                     _accents[fields[0].Get<std::string>()].push_back(row);
+            } while (result->NextRow());
+        }
+
+        if (QueryResult result = WorldDatabase.Query(
+                "SELECT `theme_key`,`gameobject_entry`,`duration_sec` FROM `mod_faction_invasion_spawner`"))
+        {
+            do
+            {
+                Field* fields = result->Fetch();
+                SpawnerRow row;
+                row.entry = fields[1].Get<uint32>();
+                row.durationMs = fields[2].Get<uint32>() * 1000;
+                if (row.entry && row.durationMs)
+                    _spawners[fields[0].Get<std::string>()] = row;
             } while (result->NextRow());
         }
 
@@ -1681,6 +1729,45 @@ namespace FactionInvasion
         }
 
         message = "invasion completion requested";
+        return true;
+    }
+
+    bool TeleportToEvent(Player* player, std::string& message)
+    {
+        if (!player)
+        {
+            message = "player not found";
+            return false;
+        }
+
+        uint32 mapId = 0;
+        uint32 zoneId = 0;
+        float x = 0.0f;
+        float y = 0.0f;
+        float z = 0.0f;
+        std::string themeName;
+        {
+            std::lock_guard<std::mutex> guard(_mutex);
+            if (!_event)
+            {
+                message = "no active invasion";
+                return false;
+            }
+            mapId = _event->mapId;
+            zoneId = _event->zoneId;
+            x = _event->x;
+            y = _event->y;
+            z = _event->z;
+            themeName = _event->themeName;
+        }
+
+        if (!player->TeleportTo(mapId, x, y, z, 0.0f))
+        {
+            message = "teleport failed";
+            return false;
+        }
+
+        message = Acore::StringFormat("teleported to {} invasion in zone {}", themeName, zoneId);
         return true;
     }
 
@@ -2219,6 +2306,7 @@ namespace
                 { "start",    HandleStart,    SEC_GAMEMASTER, Console::No },
                 { "stop",     HandleStop,     SEC_GAMEMASTER, Console::No },
                 { "complete", HandleComplete, SEC_GAMEMASTER, Console::No },
+                { "teleport", HandleTeleport, SEC_GAMEMASTER, Console::No },
                 { "status",   HandleStatus,   SEC_PLAYER,     Console::No },
             };
 
@@ -2266,6 +2354,24 @@ namespace
         {
             std::string message;
             if (!FactionInvasion::CompleteEvent(handler->GetPlayer(), message))
+            {
+                handler->SendSysMessage(message);
+                handler->SetSentErrorMessage(true);
+                return false;
+            }
+
+            handler->SendSysMessage(message);
+            return true;
+        }
+
+        static bool HandleTeleport(ChatHandler* handler)
+        {
+            Player* player = handler->GetPlayer();
+            if (!player)
+                return false;
+
+            std::string message;
+            if (!FactionInvasion::TeleportToEvent(player, message))
             {
                 handler->SendSysMessage(message);
                 handler->SetSentErrorMessage(true);

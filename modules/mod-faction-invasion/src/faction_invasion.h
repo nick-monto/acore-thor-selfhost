@@ -95,6 +95,7 @@ namespace FactionInvasion
     bool StartEvent(Player* player, bool force, std::string& message);
     bool StopEvent(std::string& message);
     bool CompleteEvent(Player* player, std::string& message);
+    bool TeleportToEvent(Player* player, std::string& message);
     std::string Status();
 }
 

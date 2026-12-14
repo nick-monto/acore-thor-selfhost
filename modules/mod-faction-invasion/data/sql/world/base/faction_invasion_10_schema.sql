@@ -61,6 +61,14 @@ CREATE TABLE IF NOT EXISTS `mod_faction_invasion_accent`
     KEY `theme` (`theme_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `mod_faction_invasion_spawner`
+(
+    `theme_key`        VARCHAR(32) NOT NULL,
+    `gameobject_entry` INT UNSIGNED NOT NULL,
+    `duration_sec`     INT UNSIGNED NOT NULL DEFAULT 30,
+    PRIMARY KEY (`theme_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `mod_faction_invasion_ground`
 (
     `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,

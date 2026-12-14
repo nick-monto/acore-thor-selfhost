@@ -44,6 +44,72 @@ INSERT INTO `gameobject_template_addon`
 VALUES
 (5000100, 0, 0, 0, 0, 0, 0, 0, 0);
 
+-- Arrival spawner: one themed object at the invasion center for about 30
+-- seconds. It is cosmetic (type 5, no script, no loot, no interaction) and is
+-- deleted when the event ends if it has not already expired.
+DELETE FROM `mod_faction_invasion_spawner`;
+DELETE FROM `gameobject_template` WHERE `entry` BETWEEN 5000131 AND 5000140;
+DELETE FROM `gameobject_template_addon` WHERE `entry` BETWEEN 5000131 AND 5000140;
+
+INSERT INTO `mod_faction_invasion_spawner` (`theme_key`, `gameobject_entry`, `duration_sec`) VALUES
+('scourge', 5000131, 30),
+('legion', 5000132, 30),
+('elemental', 5000133, 30),
+('dragonkin', 5000134, 30),
+('scarlet', 5000135, 30),
+('troll', 5000136, 30),
+('ogre', 5000137, 30),
+('naga', 5000138, 30),
+('darkiron', 5000139, 30),
+('murloc', 5000140, 30);
+
+INSERT INTO `gameobject_template`
+(`entry`, `type`, `displayId`, `name`, `IconName`, `castBarCaption`, `unk1`, `size`,
+ `Data0`, `Data1`, `Data2`, `Data3`, `Data4`, `Data5`, `Data6`, `Data7`, `Data8`, `Data9`,
+ `Data10`, `Data11`, `Data12`, `Data13`, `Data14`, `Data15`, `Data16`, `Data17`, `Data18`,
+ `Data19`, `Data20`, `Data21`, `Data22`, `Data23`, `AIName`, `ScriptName`, `VerifiedBuild`)
+VALUES
+(5000131, 5, 7358, 'Invasion Scourge Soul Portal', '', '', '', 1,
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+ 0, 0, 0, 0, '', '', 12340),
+(5000132, 5, 1327, 'Invasion Legion Summoning Portal', '', '', '', 1,
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+ 0, 0, 0, 0, '', '', 12340),
+(5000133, 5, 6333, 'Invasion Elemental Fire Rift', '', '', '', 1.5,
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+ 0, 0, 0, 0, '', '', 12340),
+(5000134, 5, 7395, 'Invasion Dragonkin Brood Nest', '', '', '', 1.2,
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+ 0, 0, 0, 0, '', '', 12340),
+(5000135, 5, 8090, 'Invasion Scarlet Signal Brazier', '', '', '', 1.5,
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+ 0, 0, 0, 0, '', '', 12340),
+(5000136, 5, 652, 'Invasion Troll Spirit Shrine', '', '', '', 2.5,
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+ 0, 0, 0, 0, '', '', 12340),
+(5000137, 5, 343, 'Invasion Ogre Summoning Rune', '', '', '', 2.5,
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+ 0, 0, 0, 0, '', '', 12340),
+(5000138, 5, 7344, 'Invasion Naga Tidal Altar', '', '', '', 1.5,
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+ 0, 0, 0, 0, '', '', 12340),
+(5000139, 5, 4076, 'Invasion Dark Iron Ritual Altar', '', '', '', 1.5,
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+ 0, 0, 0, 0, '', '', 12340),
+(5000140, 5, 402, 'Invasion Murloc Tide Altar', '', '', '', 1.5,
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+ 0, 0, 0, 0, '', '', 12340);
+
 -- Faction camp accents. Each entry is a self-contained generic gameobject
 -- (type 5, no script, no loot, no interaction) reusing a stock display model;
 -- the module summons four to six of the theme's entries around the invasion
@@ -169,6 +235,16 @@ VALUES
 INSERT INTO `gameobject_template_addon`
 (`entry`, `faction`, `flags`, `mingold`, `maxgold`, `artkit0`, `artkit1`, `artkit2`, `artkit3`)
 VALUES
+(5000131, 0, 0, 0, 0, 0, 0, 0, 0),
+(5000132, 0, 0, 0, 0, 0, 0, 0, 0),
+(5000133, 0, 0, 0, 0, 0, 0, 0, 0),
+(5000134, 0, 0, 0, 0, 0, 0, 0, 0),
+(5000135, 0, 0, 0, 0, 0, 0, 0, 0),
+(5000136, 0, 0, 0, 0, 0, 0, 0, 0),
+(5000137, 0, 0, 0, 0, 0, 0, 0, 0),
+(5000138, 0, 0, 0, 0, 0, 0, 0, 0),
+(5000139, 0, 0, 0, 0, 0, 0, 0, 0),
+(5000140, 0, 0, 0, 0, 0, 0, 0, 0),
 (5000110, 0, 0, 0, 0, 0, 0, 0, 0),
 (5000111, 0, 0, 0, 0, 0, 0, 0, 0),
 (5000112, 0, 0, 0, 0, 0, 0, 0, 0),
