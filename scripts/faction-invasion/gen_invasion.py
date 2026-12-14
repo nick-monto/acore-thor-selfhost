@@ -43,44 +43,51 @@ from gen_loot_bags import BRACKETS, BRACKET_ITEMS, MONEY, build_outputs  # noqa:
 THEMES = [
     dict(key="scourge", name="Scourge", faction="Scourge", marker=71432,
          stat="health", amount=0.20, weight=1,
-         faction_match=r"scourge|undead, scourge",
-         name_match=r"scourge|plague|ghoul|abomination|geist|banshee|skeleton|bone|necro|flesh|blight"),
+         faction_match=r"scourge",
+         name_match=r"scourge"),
     dict(key="legion", name="Burning Legion", faction="Burning Legion", marker=69737,
          stat="spell", amount=0.20, weight=1,
-         faction_match=r"demon|burning legion|servant of illidan",
-         name_match=r"demon|fel|infernal|imp|succubus|doomguard|eredar|legion|voidwalker|warlock"),
+         faction_match=r"demon|burning legion|servant of illidan|legion",
+         name_match=r"demon|infernal|succubus|doomguard|eredar|voidwalker|felhound",
+         types=(3, 7), type_match=(3,), exclude_match=r"Coldarra Mage Slayer"),
     dict(key="elemental", name="Elemental", faction="Elemental", marker=67828,
          stat="damage", amount=0.15, weight=1,
          faction_match=r"elemental",
-         name_match=r"elemental|inferno|tide|flame|frost|storm|earth|water|air spirit"),
+         name_match=r"elemental",
+         types=(4,), type_match=(4,)),
     dict(key="dragonkin", name="Dragonkin", faction="Dragonkin", marker=69737,
          stat="health", amount=0.25, weight=1,
-         faction_match=r"dragonflight|dragonkin|dragonflight, black",
-         name_match=r"dragon|drake|wyrm|whelp|drakonid|brood"),
+         faction_match=r"dragonflight|dragonkin",
+         name_match=r"dragon|drake|whelp|drakonid",
+         types=(2, 6), type_match=(2,)),
     dict(key="scarlet", name="Scarlet Crusade", faction="Scarlet Crusade", marker=67828,
          stat="damage", amount=0.15, weight=1,
          faction_match=r"scarlet crusade",
-         name_match=r"scarlet|crusader|zealot|abbot|chaplain"),
+         name_match=r"scarlet crusade"),
     dict(key="troll", name="Troll", faction="Troll", marker=71432,
          stat="damage", amount=0.20, weight=1,
          faction_match=r"troll",
-         name_match=r"troll|headhunter|witch doctor|berserker|shadowhunter"),
+         name_match=r"troll",
+         types=(6, 7)),
     dict(key="ogre", name="Ogre", faction="Ogre", marker=69737,
          stat="health", amount=0.25, weight=1,
-         faction_match=r"ogre",
-         name_match=r"ogre|brute|gorger"),
+         faction_match=r"^ogre\b|bloodmaul|bladespire",
+         name_match=r"warmaul|boulderfist|bloodmaul|bladespire",
+         types=(7,)),
     dict(key="naga", name="Naga", faction="Naga", marker=67828,
          stat="spell", amount=0.15, weight=1,
-         faction_match=r"naga",
-         name_match=r"naga|siren|tidecaller|slavedriver|wrangler"),
+         faction_match=r"^naga$",
+         name_match=r"\bnaga\b",
+         types=(6, 7), exclude_match=r"twilight|blood elf|rimtori|dreghood|wrekt slave"),
     dict(key="darkiron", name="Dark Iron", faction="Dark Iron", marker=71432,
          stat="armor", amount=0.30, weight=1,
-         faction_match=r"dark iron",
-         name_match=r"dark iron|molten|forge"),
+         faction_match=r"dark iron dwarves",
+         name_match=r"dark iron"),
     dict(key="murloc", name="Murloc", faction="Murloc", marker=67828,
          stat="health", amount=0.10, weight=1,
          faction_match=r"murloc",
-         name_match=r"murloc|mrgl|tidemaster|coastrunner"),
+         name_match=r"murloc|mrgl",
+         types=(7,), exclude_match=r"Freed Greengill Slave|Gorloc"),
 ]
 
 # Curated zone entries from the zone scan (top outdoor zones). Each entry is
@@ -128,36 +135,50 @@ GROUND = [
 BANDS = [(1, 19), (20, 39), (40, 59), (60, 69), (70, 80)]
 
 # The pinned base dump ships factiontemplate rows but no Faction.dbc name rows.
-# These are the names the zone scan read from the live client DBC for the
-# factions these themes can match; an unknown faction contributes no name and
-# the creature-name regex still covers the generic Monster/Creature buckets.
+# These IDs and names are verified against the 3.3.5a Faction.dbc: only names
+# belonging to a theme are listed here, and an unknown faction contributes no
+# name (the faction template ID is not a Faction.dbc ID).
 FACTION_NAMES = {
-    1: "PLAYER, Human",
-    7: "Creature",
-    14: "Monster",
-    16: "Monster",
-    18: "Murloc",
-    21: "Undead, Scourge",
-    35: "Friendly",
-    37: "Troll, Frostmane",
-    38: "Beast - Wolf",
-    40: "Orc, Blackrock",
-    45: "Ogre",
-    54: "Dark Iron Dwarves",
-    57: "Ironforge",
-    67: "Scarlet Crusade",
-    74: "Naga",
-    83: "Horde Generic",
-    90: "Demon",
-    91: "Elemental",
-    103: "Dragonflight, Black",
-    190: "Ambient",
-    974: "Undead, Scourge",
-    1214: "Frostwolf Clan",
-    1216: "Stormpike Guard",
-    1720: "Hyjal Invaders",
-    1813: "Servant of Illidan",
-    1885: "Vrykul",
+    19: "Murloc",
+    20: "Undead, Scourge",
+    26: "Troll, Bloodscalp",
+    27: "Troll, Skullsplitter",
+    33: "Troll, Frostmane",
+    38: "Ogre",
+    44: "Dragonflight, Green",
+    48: "Dark Iron Dwarves",
+    50: "Dragonflight, Red",
+    56: "Scarlet Crusade",
+    60: "Naga",
+    73: "Demon",
+    74: "Elemental",
+    80: "Dragonflight, Black",
+    82: "Troll, Witherbark",
+    531: "Dragonflight, Bronze",
+    532: "Dragonflight, Blue",
+    572: "Troll, Vilebranch",
+    629: "Shatterspear Trolls",
+    893: "Revantusk Trolls",
+    928: "Scourge Invaders",
+    929: "Bloodmaul Clan",
+    937: "Troll, Forest",
+    957: "Earth Elemental",
+    993: "Dark Portal Attacker, Legion",
+    1001: "Bladespire Clan",
+    1010: "Servant of Illidan",
+    1018: "Leotheras Demon I",
+    1019: "Leotheras Demon II",
+    1020: "Leotheras Demon III",
+    1021: "Leotheras Demon IV",
+    1022: "Leotheras Demon V",
+    1027: "Legion Communicator",
+    1049: "Troll, Amani",
+    1079: "Murloc, Winterfin",
+    1099: "Wrathgate Scourge",
+    1107: "Troll, Drakkari",
+    1110: "CoT Scourge",
+    1115: "Elemental, Water",
+    1116: "Elemental, Air",
 }
 
 
@@ -204,7 +225,8 @@ def build_roster(world: Path):
 
     candidates = []
     for row in creature_rows:
-        if as_int(row[creature["type"]]) in (8, 10, 11, 12):
+        ctype = as_int(row[creature["type"]])
+        if ctype in (8, 10, 11, 12):
             continue
         if as_int(row[creature["npcflag"]]) != 0:
             continue
@@ -236,6 +258,7 @@ def build_roster(world: Path):
             "minlevel": minlevel,
             "maxlevel": maxlevel,
             "faction": fname,
+            "type": ctype,
         })
 
     import re
@@ -243,14 +266,21 @@ def build_roster(world: Path):
     for theme in THEMES:
         faction_re = re.compile(theme["faction_match"], re.I)
         name_re = re.compile(theme["name_match"], re.I)
+        types = theme.get("types")
+        type_match = set(theme.get("type_match", ()))
+        exclude_re = re.compile(theme["exclude_match"], re.I) if theme.get("exclude_match") else None
         roster[theme["key"]] = {}
         for band_index, (lo, hi) in enumerate(BANDS):
             picked = []
             for row in candidates:
                 if not (lo <= row["maxlevel"] <= hi):
                     continue
+                if types is not None and row["type"] not in types:
+                    continue
                 haystack = row["name"] + " " + row["subname"]
-                if faction_re.search(row["faction"]) or name_re.search(haystack):
+                if exclude_re and exclude_re.search(haystack):
+                    continue
+                if row["type"] in type_match or faction_re.search(row["faction"]) or name_re.search(haystack):
                     picked.append(row)
             picked.sort(key=lambda r: (as_int(r["entry"]), r["name"]))
             seen = set()

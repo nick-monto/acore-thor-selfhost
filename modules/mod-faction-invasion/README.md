@@ -93,8 +93,9 @@ python3 scripts/faction-invasion/gen_invasion.py --core <pinned core> --check
 
 The generator reads the pinned `creature_template`, `factiontemplate_dbc`,
 `creature_loot_template`, `creature_template_model` and the loot-bag item pools. It selects
-hostile-to-both (`FactionGroup = 8`), rank-0, lootable entries by faction name and creature-name
-regex, six per band, and clones each one. `--check` is part of `module-checks.yml`.
+hostile-to-both (`FactionGroup = 8`), rank-0, lootable entries by verified Faction.dbc name,
+creature type, and curated name regexes, with explicit exclusions for mixed-faction NPCs, six per
+band, and clones each one. `--check` is part of `module-checks.yml`.
 
 ## Configuration
 
