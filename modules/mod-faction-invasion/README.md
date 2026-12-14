@@ -14,10 +14,12 @@ one owner-only reward chest; the chest is one tier above the mob loot and its co
    It chooses a real (non-headless) player whose zone has an anchor and queues a `PendingStart`.
    It does **not** touch a `Map` from the world thread.
 2. `AllMapScript::OnMapUpdate` for that player's map consumes the pending start. It picks one of
-   the ten themes that has a creature for the target level, then spawns the wave in a ring around
-   the anchor. Each candidate point is checked against static and dynamic collision so trees,
-   rocks, and buildings are rejected and retried instead of spawning a mob inside an object. The
-   timeout and the GM stop use the same map-thread hand-off.
+   the zone's four dispersed region seeds, samples a dynamic center up to 180 yards around that
+   seed (validating terrain collision, zone id and water), then picks one of the ten themes that
+   has a creature for the target level and spawns the wave in a ring around that center. Each
+   candidate point is checked against static and dynamic collision so trees, rocks, and buildings
+   are rejected and retried instead of spawning a mob inside an object. The timeout and the GM
+   stop use the same map-thread hand-off.
 3. Each mob is a stock rank-0 entry (normal slot) or a generated rank-1 clone at `base + 700000`
    (elite slot). `CreatureStatScale` forces the target level and applies the elite/theme
    multipliers **inside** `Creature::SelectLevel`, so hit tables, avoidance, armour DR, spell
@@ -25,6 +27,10 @@ one owner-only reward chest; the chest is one tier above the mob loot and its co
    dragon frame is correct and loot/spell rows keep resolving.
 4. The ground carrier is the stock Invisible Stalker (entry 15214), set hostile, rooted and
    non-attackable, casting a stock persistent-area spell (Blight, Consecrated, Blizzard, ...).
+   The first patch is always centered on the dynamic invasion point; clustered themes add extra
+   patches around it. Four to six themed accent gameobjects (banners, totems, skull piles,
+   cauldrons, nests, shrines, ...) are placed around the camp from stock display models and are
+   deleted when the event ends.
 5. `OnAfterLootTemplateProcess` replaces the stock mob loot with the generated bracket/difficulty
    pool. `OnUnitDeath` writes the mob's coin after the core's `generateMoneyLoot` and records the
    killing blow. The first real player to empty the wave wins; ties go to the earlier last-kill
@@ -61,14 +67,19 @@ applies it with `apply_core_patch`.
 
 | File | Content |
 |---|---|
-| `faction_invasion_10_schema.sql` | the seven world tables, `CREATE TABLE IF NOT EXISTS` |
+| `faction_invasion_10_schema.sql` | the eight world tables, `CREATE TABLE IF NOT EXISTS` |
 | `faction_invasion_20_themes.sql` | the ten themes and their stat modifier + marker aura |
 | `faction_invasion_30_creatures.sql` | theme x level band x base/elite entry |
-| `faction_invasion_40_areas.sql` | 20 curated outdoor anchors |
+| `faction_invasion_40_areas.sql` | 80 region seeds (four dispersed seeds per zone) |
 | `faction_invasion_50_ground.sql` | the stock ground spell per theme |
 | `faction_invasion_60_loot.sql` | item pools, roll plans and money |
 | `faction_invasion_70_elite_clones.sql` | 267 rank-1 clones (`base + 700000`) and their model/spell/equip/addon/movement/resistance rows |
-| `faction_invasion_80_objects.sql` | the reward chest template |
+| `faction_invasion_80_objects.sql` | the reward chest, 21 accent templates and the theme-to-accent mapping |
+
+`faction_invasion_40_areas.sql` expands the curated zone list into four spatially separated
+seeds per zone from the pinned core's `creature` and `gameobject` spawns. The module uses those
+seeds only as search regions; the event center is sampled dynamically on the map thread, so a
+zone has many possible invasion points rather than one fixed coordinate.
 
 The generated files are written by:
 

@@ -83,9 +83,12 @@ THEMES = [
          name_match=r"murloc|mrgl|tidemaster|coastrunner"),
 ]
 
-# Curated anchors from the zone scan (top outdoor zones). One anchor per zone;
-# the module resolves the terrain Z at spawn. Level range is deliberately 1-80:
+# Curated zone entries from the zone scan (top outdoor zones). Each entry is
+# expanded to several spatially separated region seeds from the pinned core's
+# creature/gameobject spawns; the module chooses one seed and then samples a
+# dynamic, collision-checked center near it. Level range is deliberately 1-80:
 # the wave is scaled to the triggering player, not to the zone's level.
+ANCHORS_PER_ZONE = 4
 AREAS = [
     (1, 495, 571, "Howling Fjord", 885.0, -4850.0),
     (2, 210, 571, "Icecrown", 6172.0, 2241.0),
@@ -367,6 +370,70 @@ def build_loot(world: Path):
     return pool_rows, loot_rows, money_rows
 
 
+def build_areas(world: Path):
+    """Expand each curated zone into ``ANCHORS_PER_ZONE`` dispersed region seeds.
+
+    The first seed is the curated coordinate; the remaining seeds are selected
+    greedily from occupied spawn cells in the pinned core's creature and
+    gameobject dumps. The module resolves terrain Z and validates zone/water at
+    event start, so these are only search regions, not exact spawn points.
+    """
+    zone_keys = {(zone, map_id) for _, zone, map_id, _name, _x, _y in AREAS}
+    positions = defaultdict(list)
+    for dump in ("creature", "gameobject"):
+        columns, rows = read(world, dump)
+        index = {name: column_index(columns, name)
+                 for name in ("map", "zoneId", "position_x", "position_y", "position_z")}
+        for row in rows:
+            key = (as_int(row[index["zoneId"]]), as_int(row[index["map"]]))
+            if key not in zone_keys:
+                continue
+            x = float(row[index["position_x"]])
+            y = float(row[index["position_y"]])
+            z = float(row[index["position_z"]])
+            if x == x and y == y and z == z and abs(x) < 100000 and abs(y) < 100000:
+                positions[key].append((x, y, z))
+
+    result = []
+    next_id = 1
+    for _old_id, zone, map_id, name, seed_x, seed_y in AREAS:
+        cells = defaultdict(list)
+        for x, y, z in positions[(zone, map_id)]:
+            cells[(round(x / 50), round(y / 50))].append((x, y, z))
+        candidates = []
+        for cell in sorted(cells):
+            group = cells[cell]
+            if len(group) < 2:
+                continue
+            candidates.append((sum(p[0] for p in group) / len(group),
+                               sum(p[1] for p in group) / len(group),
+                               len(group)))
+        if not candidates:
+            candidates = [(x, y, 1) for x, y, _z in positions[(zone, map_id)]]
+
+        selected = [(seed_x, seed_y)]
+        while len(selected) < ANCHORS_PER_ZONE and candidates:
+            best = None
+            for x, y, count in candidates:
+                distance = min(math.hypot(x - sx, y - sy) for sx, sy in selected)
+                if distance < 150.0:
+                    continue
+                score = distance * min(1.0, math.log1p(count) / 2.0 + 0.5)
+                if best is None or score > best[0]:
+                    best = (score, x, y)
+            if best is None:
+                break
+            selected.append((best[1], best[2]))
+        while len(selected) < ANCHORS_PER_ZONE:
+            x, y = selected[-1]
+            selected.append((x, y))
+
+        for x, y in selected:
+            result.append((next_id, zone, map_id, name, x, y))
+            next_id += 1
+    return result
+
+
 def header(title: str, counts: str) -> str:
     return (
         f"-- {title}\n"
@@ -406,14 +473,15 @@ def generate(world: Path):
         [[theme["key"], theme["name"], theme["faction"], str(theme["marker"]), theme["stat"],
           f"{theme['amount']:.2f}", str(theme["weight"])] for theme in THEMES])
 
-    area_sql = header("mod-faction-invasion: curated outdoor anchors.",
-                      f"{len(AREAS)} rows.")
+    areas = build_areas(world)
+    area_sql = header("mod-faction-invasion: zone region seeds for dynamic invasion points.",
+                      f"{len(areas)} rows ({ANCHORS_PER_ZONE} per zone).")
     area_sql += "DELETE FROM `mod_faction_invasion_area`;\n\n"
     area_sql += insert_statement(
         "mod_faction_invasion_area",
         ["id", "zone_id", "map_id", "name", "x", "y", "z", "radius", "min_level", "max_level", "weight"],
         [[str(i), str(zone), str(map_id), name, f"{x:.1f}", f"{y:.1f}", "0", "120", "1", "80", "1"]
-         for i, zone, map_id, name, x, y in AREAS])
+         for i, zone, map_id, name, x, y in areas])
 
     ground_sql = header("mod-faction-invasion: the faction ground effect spells.",
                         f"{len(GROUND)} rows.")

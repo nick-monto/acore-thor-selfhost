@@ -1,9 +1,10 @@
 /*
  * mod-faction-invasion - implementation.
  *
- * One event at a time. The world tick picks a real player, their zone and one
- * of the curated anchors, then spawns a 15-18 mob wave in a ring around that
- * anchor. Each mob gets its level and stat multipliers through the core's
+ * One event at a time. The world tick picks a real player and their zone; the
+ * map thread picks one of the zone's region seeds, samples a dynamic center
+ * near it, then spawns a 15-18 mob wave in a ring around that center along with
+ * themed camp accents. Each mob gets its level and stat multipliers through the core's
  * OnCreatureCalculateStatScale hook, so it is really that level (hit tables,
  * avoidance, armour DR) without changing the creature entry. Elites use a
  * generated rank-1 clone (base + 700000), so the client's dragon frame is
@@ -114,6 +115,12 @@ namespace
         uint32 weight = 1;
     };
 
+    struct AccentRow
+    {
+        uint32 entry = 0;
+        uint32 weight = 1;
+    };
+
     struct LootRow
     {
         uint8 bracket = 1;
@@ -171,6 +178,7 @@ namespace
         std::unordered_set<uint64> alive;
         std::unordered_map<uint64, MobTag> tags;
         std::unordered_map<uint32, Contribution> contribution;
+        std::vector<uint64> accents;
     };
 
     struct ChestInfo
@@ -217,6 +225,7 @@ namespace
     std::unordered_map<std::string, std::vector<CreatureRow>> _creatures;
     std::vector<Area> _areas;
     std::unordered_map<std::string, std::vector<GroundRow>> _ground;
+    std::unordered_map<std::string, std::vector<AccentRow>> _accents;
     std::map<std::pair<uint8, uint8>, std::vector<LootRow>> _lootMob;
     std::map<std::pair<uint8, uint8>, std::vector<LootRow>> _lootChest;
     std::map<uint8, std::map<std::string, std::vector<uint32>>> _pools;
@@ -301,6 +310,39 @@ namespace
             return false;
 
         z = ground;
+        return true;
+    }
+
+    constexpr float kAnchorSpread = 180.0f;
+
+    bool FindInvasionCenter(Map* map, Area const& area, float& x, float& y, float& z)
+    {
+        if (!map)
+            return false;
+
+        for (uint32 attempt = 0; attempt < 24; ++attempt)
+        {
+            float angle = frand(0.0f, 6.28318530718f);
+            float distance = frand(0.0f, kAnchorSpread);
+            float candidateX = area.x + std::cos(angle) * distance;
+            float candidateY = area.y + std::sin(angle) * distance;
+            float candidateZ = 0.0f;
+            if (!IsClearSpawnGround(map, candidateX, candidateY, area.z, candidateZ))
+                continue;
+            if (map->GetZoneId(PHASEMASK_NORMAL, candidateX, candidateY, candidateZ) != area.zoneId)
+                continue;
+            if (map->IsInWater(PHASEMASK_NORMAL, candidateX, candidateY, candidateZ, 2.0f))
+                continue;
+
+            x = candidateX;
+            y = candidateY;
+            z = candidateZ;
+            return true;
+        }
+
+        x = area.x;
+        y = area.y;
+        z = ResolveZ(map, area.x, area.y, area.z);
         return true;
     }
 
@@ -510,15 +552,18 @@ namespace
     }
 
     uint64 SpawnGroundCarrier(Map* map, Player* phaseSource, uint32 spellId, float x, float y, float z,
-                              float radius, uint32 durationMs)
+                              float radius, uint32 durationMs, bool centered)
     {
         if (!_config.GroundCarrierEntry || !spellId)
             return 0;
 
-        float angle = frand(0.0f, 6.28318530718f);
-        float distance = frand(0.0f, radius);
-        x += std::cos(angle) * distance;
-        y += std::sin(angle) * distance;
+        if (!centered)
+        {
+            float angle = frand(0.0f, 6.28318530718f);
+            float distance = frand(0.0f, radius);
+            x += std::cos(angle) * distance;
+            y += std::sin(angle) * distance;
+        }
         z = ResolveZ(map, x, y, z);
 
         TempSummon* carrier = map->SummonCreature(_config.GroundCarrierEntry,
@@ -537,6 +582,58 @@ namespace
         carrier->CastSpell(carrier, spellId, true);
 
         return carrier->GetGUID().GetRawValue();
+    }
+
+    void SpawnAccents(Map* map, Event& event, Theme const& theme, uint32 durationMs)
+    {
+        auto it = _accents.find(theme.key);
+        if (!map || it == _accents.end() || it->second.empty())
+            return;
+
+        uint32 count = uint32(urand(4, 6));
+        uint32 durationSec = std::max<uint32>(1, durationMs / 1000);
+        std::vector<uint32> picks;
+        for (uint32 i = 0; i < count; ++i)
+        {
+            if (i < it->second.size())
+            {
+                picks.push_back(i);
+                continue;
+            }
+            std::vector<std::pair<uint32, uint32>> choices;
+            for (uint32 accentIndex = 0; accentIndex < it->second.size(); ++accentIndex)
+                choices.emplace_back(accentIndex, it->second[accentIndex].weight);
+            picks.push_back(WeightedPick(choices));
+        }
+        for (uint32 i = picks.size(); i > 1; --i)
+            std::swap(picks[i - 1], picks[urand(0, i - 1)]);
+
+        for (uint32 i = 0; i < count; ++i)
+        {
+            AccentRow const& accent = it->second[picks[i]];
+
+            float angle = 6.28318530718f * float(i) / float(count) + frand(-0.22f, 0.22f);
+            float distance = event.radius * frand(0.35f, 0.85f);
+            float x = 0.0f, y = 0.0f, z = 0.0f;
+            if (!FindSpawnPoint(map, event.x, event.y, event.z, event.radius,
+                                angle, distance, x, y, z))
+                continue;
+
+            GameObject* go = map->SummonGameObject(accent.entry, x, y, z,
+                                                   frand(0.0f, 6.28318530718f),
+                                                   0.0f, 0.0f, 0.0f, 0.0f, durationSec);
+            if (!go)
+            {
+                LOG_ERROR("module", "mod-faction-invasion: accent {} failed for theme {}",
+                          accent.entry, theme.key);
+                continue;
+            }
+
+            event.accents.push_back(go->GetGUID().GetRawValue());
+            if (_config.Debug)
+                LOG_DEBUG("module", "mod-faction-invasion: accent {} spawned for theme {} at {:.1f},{:.1f}",
+                          accent.entry, theme.key, x, y);
+        }
     }
 
     std::vector<CreatureRow const*> CreatureChoices(std::string const& themeKey, uint8 level)
@@ -690,6 +787,18 @@ namespace
         }
     }
 
+    void DespawnAccents(Map* map, Event const& event)
+    {
+        if (!map)
+            return;
+        for (uint64 raw : event.accents)
+        {
+            ObjectGuid guid(raw);
+            if (GameObject* go = map->GetGameObject(guid))
+                go->Delete();
+        }
+    }
+
     void DespawnWave(Event const& event)
     {
         for (uint64 raw : event.alive)
@@ -699,6 +808,7 @@ namespace
                 creature->DespawnOrUnsummon();
         }
         DespawnGround(event.map, event.id);
+        DespawnAccents(event.map, event);
     }
 
     uint32 PickWinner(Event const& event)
@@ -768,6 +878,7 @@ namespace
         }
 
         DespawnGround(event.map, event.id);
+        DespawnAccents(event.map, event);
 
         uint32 winner = PickWinner(event);
         MoneyRow money = MoneyFor(event.bracket, event.difficulty);
@@ -834,15 +945,21 @@ namespace
         uint8 elites = uint8(urand(0, std::min<uint32>(kMaxElites, total / 5)));
         uint8 difficulty = uint8(1 + (elites >= 1 ? 1 : 0) + (elites >= 2 ? 1 : 0));
 
+        Map* map = trigger->GetMap();
+        float centerX = area.x;
+        float centerY = area.y;
+        float centerZ = 0.0f;
+        FindInvasionCenter(map, area, centerX, centerY, centerZ);
+
         Event event;
         event.id = uint64(NowMs()) << 16 | uint64(urand(1, 65535));
         event.zoneId = area.zoneId;
         event.mapId = area.mapId;
-        event.map = trigger->GetMap();
+        event.map = map;
         event.instanceId = trigger->GetInstanceId();
-        event.x = area.x;
-        event.y = area.y;
-        event.z = ResolveZ(event.map, area.x, area.y, area.z);
+        event.x = centerX;
+        event.y = centerY;
+        event.z = centerZ;
         event.radius = area.radius;
         event.themeKey = theme->key;
         event.themeName = theme->name;
@@ -877,7 +994,7 @@ namespace
             float angle = 6.28318530718f * float(i) / float(total) + frand(-0.12f, 0.12f);
             float distance = area.radius * frand(0.30f, 0.92f);
             float x = 0.0f, y = 0.0f, z = 0.0f;
-            if (!FindSpawnPoint(active.map, area.x, area.y, active.z, area.radius,
+            if (!FindSpawnPoint(active.map, active.x, active.y, active.z, area.radius,
                                 angle, distance, x, y, z))
             {
                 LOG_ERROR("module", "mod-faction-invasion: no clear spawn point for {} ({})",
@@ -931,7 +1048,8 @@ namespace
             for (uint8 i = 0; i < patches; ++i)
             {
                 uint64 raw = SpawnGroundCarrier(active.map, trigger, ground->spellId,
-                                                active.x, active.y, active.z, active.radius, durationMs);
+                                                active.x, active.y, active.z, active.radius, durationMs,
+                                                i == 0);
                 if (!raw)
                 {
                     LOG_ERROR("module", "mod-faction-invasion: ground carrier for spell {} failed",
@@ -942,6 +1060,8 @@ namespace
                 _groundCarriers[raw] = active.id;
             }
         }
+
+        SpawnAccents(active.map, active, *theme, durationMs);
 
         bool allDead = false;
         {
@@ -1015,6 +1135,7 @@ namespace FactionInvasion
         _creatures.clear();
         _areas.clear();
         _ground.clear();
+        _accents.clear();
         _lootMob.clear();
         _lootChest.clear();
         _pools.clear();
@@ -1097,6 +1218,20 @@ namespace FactionInvasion
                 row.radius = fields[5].Get<float>();
                 row.weight = fields[6].Get<uint32>();
                 _ground[row.themeKey].push_back(row);
+            } while (result->NextRow());
+        }
+
+        if (QueryResult result = WorldDatabase.Query(
+                "SELECT `theme_key`,`gameobject_entry`,`weight` FROM `mod_faction_invasion_accent`"))
+        {
+            do
+            {
+                Field* fields = result->Fetch();
+                AccentRow row;
+                row.entry = fields[1].Get<uint32>();
+                row.weight = fields[2].Get<uint32>();
+                if (row.entry && row.weight)
+                    _accents[fields[0].Get<std::string>()].push_back(row);
             } while (result->NextRow());
         }
 
