@@ -39,7 +39,10 @@ one owner-only reward chest; the chest is one tier above the mob loot and its co
    preserved), `consumable=1`, zero add-on gold. `OnAllowedToLootContainerCheck` is the inverted
    gate: the winner may open it, everyone else is denied. If the winner is offline past
    `WinnerGraceMinutes`, the chest opens to everyone. The chest row persists in
-   `faction_invasion_chest` (characters DB); a later zone update re-summons it.
+   `faction_invasion_chest` (characters DB); a later zone update re-summons it. A stock Beam
+   (Blue) visual carrier marks the chest in the world, and the add-on receives a `chest` line
+   with the chest coordinates, zone bounds and remaining lifetime for the minimap/world-map
+   icon. Both the beacon and the add-on marker expire with the chest.
  7. The `INVS` add-on line carries the event's `WorldMapArea` bounds, so the client needs no DBC
     table: the circle uses `u=(left-y)/(left-right)`, `v=(top-x)/(top-bottom)`, and the minimap
     arrow inverts the same transform.
@@ -116,8 +119,10 @@ regex, six per band, and clones each one. `--check` is part of `module-checks.ym
 
 - `.invasion start` — GM: start a wave in the player's zone immediately (queued to the map thread).
 - `.invasion stop` — GM: end the active wave without a chest.
+- `.invasion complete` — GM: finish the active wave as a victory, despawning remaining mobs and
+  granting the chest to the command player for testing the completion path.
 - `.invasion status` — show the active event.
-- `.invasion` has `SEC_PLAYER` on `status`; `start`/`stop` require `SEC_GAMEMASTER`.
+- `.invasion` has `SEC_PLAYER` on `status`; `start`/`stop`/`complete` require `SEC_GAMEMASTER`.
 - `/invasion` — open the current invasion's zone map; `/invasion test` asks the server for the current state.
 
 The add-on is installed by `acore-thor-launcher` as `Interface/AddOns/Invasion` (assets under

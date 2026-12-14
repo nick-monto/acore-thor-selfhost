@@ -66,6 +66,7 @@ namespace
     constexpr uint32 kMaxElites = 3;
     constexpr uint32 kMobMin = 15;
     constexpr uint32 kMobMax = 18;
+    constexpr uint32 kChestBeaconSpell = 32840; // stock Beam (Blue) state visual
 
     FactionInvasion::Config _config;
 
@@ -191,6 +192,11 @@ namespace
         uint32 expiresAt = 0;
         bool paid = false;
         bool openToAll = false;
+        uint32 mapId = 0;
+        uint32 zoneId = 0;
+        float x = 0.0f;
+        float y = 0.0f;
+        uint64 beaconGuid = 0;
     };
 
     struct PendingStart
@@ -215,6 +221,7 @@ namespace
     std::mutex _mutex;
     std::optional<Event> _event;
     std::optional<PendingStart> _pendingStart;
+    std::optional<uint32> _pendingComplete; // forced winner guid; 0 = normal winner
     bool _pendingStop = false;
     std::atomic<uint32> _nextChestId{0};
     std::vector<std::pair<uint32, uint64>> _expiredChests; // map id -> gameobject raw GUID
@@ -413,18 +420,59 @@ namespace
         SendPacket(player, StartBody(event));
     }
 
+    std::string ChestBody(ChestInfo const& chest)
+    {
+        float left = 0.0f;
+        float right = 0.0f;
+        float top = 0.0f;
+        float bottom = 0.0f;
+        GetZoneMapBounds(chest.zoneId, left, right, top, bottom);
+
+        uint32 now = NowEpoch();
+        uint32 remaining = chest.expiresAt > now ? chest.expiresAt - now : 0;
+        return Acore::StringFormat(
+            "1\tchest\t{}\t{}\t{:.1f}\t{:.1f}\t{}\t{:.3f}\t{:.3f}\t{:.3f}\t{:.3f}",
+            chest.mapId, chest.zoneId, chest.x, chest.y, remaining,
+            left, right, top, bottom);
+    }
+
+    void SendChests(Player* player)
+    {
+        if (!IsRealPlayer(player))
+            return;
+
+        std::vector<ChestInfo> chests;
+        {
+            std::lock_guard<std::mutex> guard(_mutex);
+            uint32 now = NowEpoch();
+            for (auto const& [raw, chest] : _chests)
+            {
+                (void)raw;
+                if (chest.mapId == player->GetMapId() && chest.zoneId == player->GetZoneId() &&
+                    chest.expiresAt > now)
+                    chests.push_back(chest);
+            }
+        }
+
+        for (ChestInfo const& chest : chests)
+            SendPacket(player, ChestBody(chest));
+    }
+
     void SendCurrent(Player* player)
     {
         if (!IsRealPlayer(player))
             return;
 
-        std::lock_guard<std::mutex> guard(_mutex);
-        if (!_event || _event->zoneId != player->GetZoneId())
+        std::string body;
         {
-            SendNone(player);
-            return;
+            std::lock_guard<std::mutex> guard(_mutex);
+            if (!_event || _event->zoneId != player->GetZoneId())
+                body = "1\tnone";
+            else
+                body = StartBody(*_event);
         }
-        SendStart(player, *_event);
+        SendPacket(player, body);
+        SendChests(player);
     }
 
     void BroadcastZone(uint32 zoneId, std::string const& body)
@@ -636,6 +684,30 @@ namespace
         }
     }
 
+    uint64 SpawnChestBeacon(Map* map, float x, float y, float z, uint32 durationMs)
+    {
+        if (!map || !_config.GroundCarrierEntry || !kChestBeaconSpell || !durationMs)
+            return 0;
+
+        z = ResolveZ(map, x, y, z);
+        TempSummon* carrier = map->SummonCreature(_config.GroundCarrierEntry,
+                                                  Position(x, y, z, 0.0f),
+                                                  nullptr, durationMs, nullptr);
+        if (!carrier)
+            return 0;
+
+        carrier->SetTempSummonType(TEMPSUMMON_TIMED_OR_DEAD_DESPAWN);
+        carrier->SetTimer(durationMs);
+        carrier->SetFaction(14);
+        carrier->SetDisplayId(11686);
+        carrier->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE);
+        carrier->SetReactState(REACT_PASSIVE);
+        carrier->SetControlled(true, UNIT_STATE_ROOT);
+        carrier->AddAura(kChestBeaconSpell, carrier);
+
+        return carrier->GetGUID().GetRawValue();
+    }
+
     std::vector<CreatureRow const*> CreatureChoices(std::string const& themeKey, uint8 level)
     {
         std::vector<CreatureRow const*> result;
@@ -787,6 +859,20 @@ namespace
         }
     }
 
+    void DespawnChestBeacon(Map* map, uint64 chestRaw)
+    {
+        uint64 beacon = 0;
+        {
+            std::lock_guard<std::mutex> guard(_mutex);
+            auto it = _chests.find(chestRaw);
+            if (it != _chests.end())
+                beacon = it->second.beaconGuid;
+        }
+        if (beacon && map)
+            if (Creature* carrier = map->GetCreature(ObjectGuid(beacon)))
+                carrier->DespawnOrUnsummon();
+    }
+
     void DespawnAccents(Map* map, Event const& event)
     {
         if (!map)
@@ -835,7 +921,7 @@ namespace
     }
 
     void PersistChest(GameObject* go, Event const& event, uint32 winner, uint32 moneyCopper,
-                      ChestInfo& info)
+                      uint64 beaconGuid, ChestInfo& info)
     {
         uint32 created = NowEpoch();
         uint32 expires = created + _config.ChestLifetimeMinutes * 60;
@@ -851,11 +937,22 @@ namespace
             dbId, winner, event.mapId, event.x, event.y, event.z, 0.0f, moneyCopper,
             event.bracket, event.difficulty, created, expires);
 
-        info = ChestInfo{dbId, winner, moneyCopper, event.bracket, event.difficulty, expires, false, false};
+        info = ChestInfo{};
+        info.dbId = dbId;
+        info.winnerGuid = winner;
+        info.moneyCopper = moneyCopper;
+        info.bracket = event.bracket;
+        info.difficulty = event.difficulty;
+        info.expiresAt = expires;
+        info.mapId = event.mapId;
+        info.zoneId = event.zoneId;
+        info.x = event.x;
+        info.y = event.y;
+        info.beaconGuid = beaconGuid;
         _chests[go->GetGUID().GetRawValue()] = info;
     }
 
-    void FinishEvent(bool won)
+    void FinishEvent(bool won, uint32 forcedWinner = 0)
     {
         Event event;
         {
@@ -865,6 +962,7 @@ namespace
             event = std::move(*_event);
             _event.reset();
             _pendingStop = false;
+            _pendingComplete.reset();
             _cooldownUntilMs = NowMs() + _config.CooldownMinutes * 60 * 1000;
         }
 
@@ -877,10 +975,9 @@ namespace
             return;
         }
 
-        DespawnGround(event.map, event.id);
-        DespawnAccents(event.map, event);
+        DespawnWave(event);
 
-        uint32 winner = PickWinner(event);
+        uint32 winner = forcedWinner ? forcedWinner : PickWinner(event);
         MoneyRow money = MoneyFor(event.bracket, event.difficulty);
         uint32 chestCopper = uint32(float(money.chestCopper) * (1.0f + 0.25f * event.totalElites));
         float z = ResolveZ(event.map, event.x, event.y, event.z);
@@ -903,11 +1000,14 @@ namespace
         chest->SetOwnerGUID(owner);
         FillChestLoot(chest, event.bracket, event.difficulty, owner);
 
+        uint64 beacon = SpawnChestBeacon(event.map, event.x, event.y, z,
+                                         _config.ChestLifetimeMinutes * 60 * 1000);
         ChestInfo info;
-        PersistChest(chest, event, winner, chestCopper, info);
+        PersistChest(chest, event, winner, chestCopper, beacon, info);
 
         BroadcastZone(event.zoneId, Acore::StringFormat("1\tend\twin\t{}\t{}\t{}", 0, chestCopper,
                                                        _config.Announce ? 1 : 0));
+        BroadcastZone(event.zoneId, ChestBody(info));
         LOG_INFO("module",
                  "mod-faction-invasion: wave {} won; chest {} for player {} ({} kills, {} contributors, {} copper)",
                  event.id, chest->GetGUID().ToString(), winner,
@@ -1439,6 +1539,7 @@ namespace FactionInvasion
             return;
 
         std::optional<PendingStart> start;
+        std::optional<uint32> complete;
         bool stop = false;
         std::vector<uint64> expired;
         {
@@ -1462,6 +1563,18 @@ namespace FactionInvasion
                     _pendingStop = false;
             }
 
+            if (_pendingComplete)
+            {
+                if (_event && _event->mapId == map->GetId() &&
+                    _event->instanceId == map->GetInstanceId())
+                {
+                    complete = _pendingComplete;
+                    _pendingComplete.reset();
+                }
+                else if (!_event)
+                    _pendingComplete.reset();
+            }
+
             for (auto it = _expiredChests.begin(); it != _expiredChests.end();)
             {
                 if (it->first == map->GetId())
@@ -1476,6 +1589,7 @@ namespace FactionInvasion
 
         for (uint64 raw : expired)
         {
+            DespawnChestBeacon(map, raw);
             ObjectGuid guid(raw);
             if (GameObject* go = map->GetGameObject(guid))
                 go->Delete();
@@ -1486,6 +1600,12 @@ namespace FactionInvasion
         if (stop)
         {
             FinishEvent(false);
+            return;
+        }
+
+        if (complete)
+        {
+            FinishEvent(true, *complete);
             return;
         }
 
@@ -1540,6 +1660,27 @@ namespace FactionInvasion
         }
 
         message = "invasion stop requested";
+        return true;
+    }
+
+    bool CompleteEvent(Player* player, std::string& message)
+    {
+        {
+            std::lock_guard<std::mutex> guard(_mutex);
+            if (!_event)
+            {
+                message = "no active invasion";
+                return false;
+            }
+            if (_pendingStop)
+            {
+                message = "invasion stop is already pending";
+                return false;
+            }
+            _pendingComplete = player ? player->GetGUID().GetCounter() : 0;
+        }
+
+        message = "invasion completion requested";
         return true;
     }
 
@@ -1745,9 +1886,9 @@ namespace FactionInvasion
         if (!player)
             return;
 
+        EnsureChestsForMap(player);
         if (newZone)
             SendCurrent(player);
-        EnsureChestsForMap(player);
     }
 
     bool HandleAddonChat(Player* player, uint32 type, uint32 language, std::string& msg, Player* receiver)
@@ -1770,6 +1911,10 @@ namespace FactionInvasion
     void EnsureChestsForMap(Player* player)
     {
         if (!player || !player->IsInWorld())
+            return;
+
+        Map* map = player->GetMap();
+        if (!map)
             return;
 
         uint32 now = NowEpoch();
@@ -1799,6 +1944,12 @@ namespace FactionInvasion
             info.expiresAt = fields[10].Get<uint32>();
             info.paid = fields[11].Get<uint8>() != 0;
             info.openToAll = fields[12].Get<uint8>() != 0;
+            info.mapId = mapId;
+            info.zoneId = map->GetZoneId(PHASEMASK_NORMAL, x, y, z);
+            if (!info.zoneId)
+                info.zoneId = player->GetZoneId();
+            info.x = x;
+            info.y = y;
 
             if (mapId != player->GetMapId())
                 continue;
@@ -1819,15 +1970,19 @@ namespace FactionInvasion
             if (live)
                 continue;
 
-            Map* map = player->GetMap();
+            uint32 remaining = info.expiresAt > now ? info.expiresAt - now : 0;
+            if (!remaining)
+                continue;
+
             GameObject* go = map->SummonGameObject(_config.ChestEntry, x, y, z, o, 0.0f, 0.0f, 0.0f, 0.0f,
-                                                   _config.ChestLifetimeMinutes * 60);
+                                                   remaining);
             if (!go)
                 continue;
 
             ObjectGuid owner = ObjectGuid::Create<HighGuid::Player>(info.winnerGuid);
             go->SetOwnerGUID(owner);
             FillChestLoot(go, info.bracket, info.difficulty, owner);
+            info.beaconGuid = SpawnChestBeacon(map, x, y, z, remaining * 1000);
 
             std::lock_guard<std::mutex> guard(_mutex);
             _chests[go->GetGUID().GetRawValue()] = info;
@@ -2036,6 +2191,7 @@ namespace
                 return;
 
             uint64 raw = go->GetGUID().GetRawValue();
+            DespawnChestBeacon(go->GetMap(), raw);
             uint32 dbId = 0;
             {
                 std::lock_guard<std::mutex> guard(_mutex);
@@ -2060,9 +2216,10 @@ namespace
         {
             static ChatCommandTable invasionTable =
             {
-                { "start",  HandleStart,  SEC_GAMEMASTER, Console::No },
-                { "stop",   HandleStop,   SEC_GAMEMASTER, Console::No },
-                { "status", HandleStatus, SEC_PLAYER,     Console::No },
+                { "start",    HandleStart,    SEC_GAMEMASTER, Console::No },
+                { "stop",     HandleStop,     SEC_GAMEMASTER, Console::No },
+                { "complete", HandleComplete, SEC_GAMEMASTER, Console::No },
+                { "status",   HandleStatus,   SEC_PLAYER,     Console::No },
             };
 
             static ChatCommandTable commandTable =
@@ -2095,6 +2252,20 @@ namespace
         {
             std::string message;
             if (!FactionInvasion::StopEvent(message))
+            {
+                handler->SendSysMessage(message);
+                handler->SetSentErrorMessage(true);
+                return false;
+            }
+
+            handler->SendSysMessage(message);
+            return true;
+        }
+
+        static bool HandleComplete(ChatHandler* handler)
+        {
+            std::string message;
+            if (!FactionInvasion::CompleteEvent(handler->GetPlayer(), message))
             {
                 handler->SendSysMessage(message);
                 handler->SetSentErrorMessage(true);
