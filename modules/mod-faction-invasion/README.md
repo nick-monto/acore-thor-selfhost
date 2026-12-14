@@ -4,8 +4,9 @@ A random open-world event: a themed faction invades the zone a real player is al
 is 15-18 mobs at that player's level +/-2, with at most three elites. Killing the whole wave summons
 one owner-only reward chest; the chest is one tier above the mob loot and its coin scales with the
  elite count. A short-lived faction ground effect marks the camp, and the bundled `Invasion` add-on
- draws the area on the zone's own world map, a screen direction arrow, a minimap circle, and live
- dots for each living mob.
+ draws the area on the zone's own world map, a minimap circle, and live dots for each living mob.
+ A screen direction arrow with distance guides the player until the minimap circle is visible, then
+ hides so it does not duplicate the marker.
 
 ## How it runs
 
