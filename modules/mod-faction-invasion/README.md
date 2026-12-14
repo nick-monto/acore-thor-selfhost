@@ -13,13 +13,15 @@ one owner-only reward chest; the chest is one tier above the mob loot and its co
 1. `WorldScript::OnUpdate` checks the odds every `CheckIntervalSec`, once the cooldown has expired.
    It chooses a real (non-headless) player whose zone has an anchor and queues a `PendingStart`.
    It does **not** touch a `Map` from the world thread.
-2. `AllMapScript::OnMapUpdate` for that player's map consumes the pending start. It picks one of
-   the zone's four dispersed region seeds, samples a dynamic center up to 180 yards around that
-   seed (validating terrain collision, zone id and water), then picks one of the ten themes that
-   has a creature for the target level and spawns the wave in a ring around that center. Each
-   candidate point is checked against static and dynamic collision so trees, rocks, and buildings
-   are rejected and retried instead of spawning a mob inside an object. The timeout and the GM
-   stop use the same map-thread hand-off.
+2. `AllMapScript::OnMapUpdate` for that player's map consumes the pending start. It tries the
+   zone's dispersed region seeds, sampling a dynamic center up to 180 yards around each seed.
+   A center is accepted only if its 120-yard circle stays on clear, dry, same-zone ground and
+   every sampled ring point is within 12 yards of the center baseline height; this rejects
+   anchors whose circle includes jagged or unclimbable terrain. It then picks one of the ten
+   themes that has a creature for the target level and spawns the wave in a ring around that
+   center. Each candidate point is checked against static and dynamic collision so trees, rocks,
+   and buildings are rejected and retried instead of spawning a mob inside an object. The timeout
+   and the GM stop use the same map-thread hand-off.
 3. Each mob is a stock rank-0 entry (normal slot) or a generated rank-1 clone at `base + 700000`
    (elite slot). `CreatureStatScale` forces the target level and applies the elite/theme
    multipliers **inside** `Creature::SelectLevel`, so hit tables, avoidance, armour DR, spell

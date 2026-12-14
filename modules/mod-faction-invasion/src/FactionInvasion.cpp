@@ -3,8 +3,9 @@
  *
  * One event at a time. The world tick picks a real player and their zone; the
  * map thread picks one of the zone's region seeds, samples a dynamic center
- * near it, then spawns a 15-18 mob wave in a ring around that center along with
- * themed camp accents. Each mob gets its level and stat multipliers through the core's
+ * whose whole radius stays clear, dry and close to the center's terrain height,
+ * then spawns a 15-18 mob wave in a ring around that center along with themed
+ * camp accents. Each mob gets its level and stat multipliers through the core's
  * OnCreatureCalculateStatScale hook, so it is really that level (hit tables,
  * avoidance, armour DR) without changing the creature entry. Elites use a
  * generated rank-1 clone (base + 700000), so the client's dragon frame is
@@ -328,16 +329,53 @@ namespace
     }
 
     constexpr float kAnchorSpread = 180.0f;
+    // A 120-yard circle with more vertical variation than this can hide a
+    // cliff or mountain face between the center and the spawn ring; mobs on
+    // the far side then stand at a height/path the player cannot reach.
+    constexpr float kMaxAreaHeightDeviation = 12.0f;
+    constexpr uint32 kCenterAttempts = 64;
+    constexpr uint32 kSpawnAttempts = 24;
+
+    bool IsUsableInvasionCircle(Map* map, Area const& area, float centerX, float centerY, float centerZ)
+    {
+        constexpr uint32 kRings = 3;
+        constexpr uint32 kAngles = 8;
+        for (uint32 ring = 0; ring < kRings; ++ring)
+        {
+            float distance = area.radius * (0.35f + 0.275f * float(ring));
+            for (uint32 angleIndex = 0; angleIndex < kAngles; ++angleIndex)
+            {
+                float angle = 6.28318530718f * float(angleIndex) / float(kAngles);
+                float x = centerX + std::cos(angle) * distance;
+                float y = centerY + std::sin(angle) * distance;
+                float z = 0.0f;
+                if (!IsClearSpawnGround(map, x, y, centerZ, z))
+                    return false;
+                if (std::fabs(z - centerZ) > kMaxAreaHeightDeviation)
+                    return false;
+                if (map->GetZoneId(PHASEMASK_NORMAL, x, y, z) != area.zoneId)
+                    return false;
+                if (map->IsInWater(PHASEMASK_NORMAL, x, y, z, 2.0f))
+                    return false;
+            }
+        }
+        return true;
+    }
 
     bool FindInvasionCenter(Map* map, Area const& area, float& x, float& y, float& z)
     {
         if (!map)
             return false;
 
-        for (uint32 attempt = 0; attempt < 24; ++attempt)
+        for (uint32 attempt = 0; attempt < kCenterAttempts; ++attempt)
         {
-            float angle = frand(0.0f, 6.28318530718f);
-            float distance = frand(0.0f, kAnchorSpread);
+            float angle = 0.0f;
+            float distance = 0.0f;
+            if (attempt > 0)
+            {
+                angle = frand(0.0f, 6.28318530718f);
+                distance = frand(0.0f, kAnchorSpread);
+            }
             float candidateX = area.x + std::cos(angle) * distance;
             float candidateY = area.y + std::sin(angle) * distance;
             float candidateZ = 0.0f;
@@ -347,6 +385,8 @@ namespace
                 continue;
             if (map->IsInWater(PHASEMASK_NORMAL, candidateX, candidateY, candidateZ, 2.0f))
                 continue;
+            if (!IsUsableInvasionCircle(map, area, candidateX, candidateY, candidateZ))
+                continue;
 
             x = candidateX;
             y = candidateY;
@@ -354,16 +394,13 @@ namespace
             return true;
         }
 
-        x = area.x;
-        y = area.y;
-        z = ResolveZ(map, area.x, area.y, area.z);
-        return true;
+        return false;
     }
 
     bool FindSpawnPoint(Map* map, float centerX, float centerY, float hintZ, float radius,
                         float preferredAngle, float preferredDistance, float& x, float& y, float& z)
     {
-        for (uint32 attempt = 0; attempt < 12; ++attempt)
+        for (uint32 attempt = 0; attempt < kSpawnAttempts; ++attempt)
         {
             float angle = preferredAngle;
             float distance = preferredDistance;
@@ -378,13 +415,17 @@ namespace
             float candidateX = centerX + std::cos(angle) * distance;
             float candidateY = centerY + std::sin(angle) * distance;
             float candidateZ = hintZ;
-            if (IsClearSpawnGround(map, candidateX, candidateY, hintZ, candidateZ))
-            {
-                x = candidateX;
-                y = candidateY;
-                z = candidateZ;
-                return true;
-            }
+            if (!IsClearSpawnGround(map, candidateX, candidateY, hintZ, candidateZ))
+                continue;
+            if (std::fabs(candidateZ - hintZ) > kMaxAreaHeightDeviation)
+                continue;
+            if (map->IsInWater(PHASEMASK_NORMAL, candidateX, candidateY, candidateZ, 2.0f))
+                continue;
+
+            x = candidateX;
+            y = candidateY;
+            z = candidateZ;
+            return true;
         }
         return false;
     }
@@ -1081,7 +1122,11 @@ namespace
         float centerX = area.x;
         float centerY = area.y;
         float centerZ = 0.0f;
-        FindInvasionCenter(map, area, centerX, centerY, centerZ);
+        if (!FindInvasionCenter(map, area, centerX, centerY, centerZ))
+        {
+            message = "the invasion anchor has no usable spawn circle";
+            return false;
+        }
 
         Event event;
         event.id = uint64(NowMs()) << 16 | uint64(urand(1, 65535));
@@ -1671,22 +1716,28 @@ namespace FactionInvasion
             return;
         }
 
-        Area const* area = PickArea(player->GetZoneId(), player->GetMapId(), uint8(player->GetLevel()));
-        if (!area)
-        {
+        std::vector<Area const*> areas;
+        for (Area const& candidate : _areas)
+            if (candidate.zoneId == player->GetZoneId() && candidate.mapId == player->GetMapId() &&
+                player->GetLevel() >= candidate.minLevel && player->GetLevel() <= candidate.maxLevel)
+                areas.push_back(&candidate);
+        if (areas.empty())
             for (Area const& candidate : _areas)
                 if (candidate.zoneId == player->GetZoneId() && candidate.mapId == player->GetMapId())
-                {
-                    area = &candidate;
-                    break;
-                }
-        }
-        if (!area)
+                    areas.push_back(&candidate);
+        if (areas.empty())
             return;
 
+        for (uint32 i = uint32(areas.size()); i > 1; --i)
+            std::swap(areas[i - 1], areas[urand(0, i - 1)]);
+
         std::string message;
-        if (!BuildEvent(player, *area, message))
-            LOG_DEBUG("module", "mod-faction-invasion: start failed: {}", message);
+        for (Area const* area : areas)
+        {
+            if (BuildEvent(player, *area, message))
+                return;
+        }
+        LOG_DEBUG("module", "mod-faction-invasion: start failed: {}", message);
     }
 
     bool StopEvent(std::string& message)
