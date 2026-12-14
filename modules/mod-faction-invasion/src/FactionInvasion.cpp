@@ -167,6 +167,7 @@ namespace
         uint8 bracket = 1;
         uint32 triggerGuid = 0;
         bool spawning = false;
+        uint32 lastMobBroadcastMs = 0;
         std::unordered_set<uint64> alive;
         std::unordered_map<uint64, MobTag> tags;
         std::unordered_map<uint32, Contribution> contribution;
@@ -272,7 +273,11 @@ namespace
         if (!map)
             return hintZ;
 
-        float z = map->GetHeight(PHASEMASK_NORMAL, x, y, hintZ + 50.0f, false, 100.0f);
+        // Curated anchors carry z=0. A 100-yard probe down from just above
+        // the anchor misses terrain that sits hundreds of yards below it
+        // (The Barrens is around -300), which left the wave floating at z=0.
+        // Probe from well above the anchor down through the whole zone range.
+        float z = map->GetHeight(PHASEMASK_NORMAL, x, y, hintZ + 1000.0f, false, 2000.0f);
         if (z < -10000.0f || !std::isfinite(z))
             z = hintZ;
         return z;
@@ -340,6 +345,75 @@ namespace
                 continue;
             SendPacket(player, body);
         }
+    }
+
+    void BroadcastMobMarkers(Map* map)
+    {
+        uint32 zoneId = 0;
+        float eventX = 0.0f;
+        float eventY = 0.0f;
+        std::vector<uint64> guids;
+        std::unordered_map<uint64, bool> eliteByGuid;
+
+        {
+            std::lock_guard<std::mutex> guard(_mutex);
+            if (!_event || _event->mapId != map->GetId() || _event->instanceId != map->GetInstanceId())
+                return;
+
+            uint32 now = NowMs();
+            if (_event->lastMobBroadcastMs && now - _event->lastMobBroadcastMs < 2000)
+                return;
+            _event->lastMobBroadcastMs = now;
+
+            zoneId = _event->zoneId;
+            eventX = _event->x;
+            eventY = _event->y;
+            guids.reserve(_event->alive.size());
+            for (uint64 raw : _event->alive)
+            {
+                guids.push_back(raw);
+                auto const it = _event->tags.find(raw);
+                eliteByGuid[raw] = it != _event->tags.end() && it->second.elite;
+            }
+        }
+
+        if (guids.empty())
+        {
+            BroadcastZone(zoneId, "1\tmobs\t0");
+            return;
+        }
+
+        std::string chunk;
+        uint32 seq = 0;
+        bool sent = false;
+        auto flush = [&]()
+        {
+            if (chunk.empty())
+                return;
+            BroadcastZone(zoneId, Acore::StringFormat("1\tmobs\t{}\t{}", seq++, chunk));
+            chunk.clear();
+            sent = true;
+        };
+
+        for (uint64 raw : guids)
+        {
+            Creature* creature = map->GetCreature(ObjectGuid(raw));
+            if (!creature || !creature->IsAlive())
+                continue;
+
+            int32 dx = int32(std::lround(creature->GetPositionX() - eventX));
+            int32 dy = int32(std::lround(creature->GetPositionY() - eventY));
+            std::string field = Acore::StringFormat("{} {} {}", dx, dy, eliteByGuid[raw] ? 1 : 0);
+            if (!chunk.empty() && chunk.size() + field.size() + 1 > 220)
+                flush();
+            if (!chunk.empty())
+                chunk += '\t';
+            chunk += field;
+        }
+        flush();
+
+        if (!sent)
+            BroadcastZone(zoneId, "1\tmobs\t0");
     }
 
     void ApplyThemeModifier(CreatureStatScale& scale, Theme const& theme)
@@ -1226,7 +1300,10 @@ namespace FactionInvasion
         }
 
         if (!start)
+        {
+            BroadcastMobMarkers(map);
             return;
+        }
 
         Player* player = ObjectAccessor::FindPlayer(ObjectGuid::Create<HighGuid::Player>(start->playerGuid));
         if (!player || player->GetMap() != map || player->GetZoneId() != start->zoneId)

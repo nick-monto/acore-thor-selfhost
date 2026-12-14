@@ -3,8 +3,9 @@
 A random open-world event: a themed faction invades the zone a real player is already in. The wave
 is 15-18 mobs at that player's level +/-2, with at most three elites. Killing the whole wave summons
 one owner-only reward chest; the chest is one tier above the mob loot and its coin scales with the
-elite count. A short-lived faction ground effect marks the camp, and the bundled `Invasion` add-on
-draws the area on the zone's own world map and an edge arrow on the minimap.
+ elite count. A short-lived faction ground effect marks the camp, and the bundled `Invasion` add-on
+ draws the area on the zone's own world map, a screen direction arrow, a minimap circle, and live
+ dots for each living mob.
 
 ## How it runs
 
@@ -30,9 +31,12 @@ draws the area on the zone's own world map and an edge arrow on the minimap.
    gate: the winner may open it, everyone else is denied. If the winner is offline past
    `WinnerGraceMinutes`, the chest opens to everyone. The chest row persists in
    `faction_invasion_chest` (characters DB); a later zone update re-summons it.
-7. The `INVS` add-on line carries the event's `WorldMapArea` bounds, so the client needs no DBC
-   table: the circle uses `u=(left-y)/(left-right)`, `v=(top-x)/(top-bottom)`, and the minimap
-   arrow inverts the same transform.
+ 7. The `INVS` add-on line carries the event's `WorldMapArea` bounds, so the client needs no DBC
+    table: the circle uses `u=(left-y)/(left-right)`, `v=(top-x)/(top-bottom)`, and the minimap
+    arrow inverts the same transform.
+ 8. While the wave is alive, `AllMapScript::OnMapUpdate` sends an `INVS mobs` line every two
+    seconds with each living mob's offset from the anchor and elite flag. The add-on draws those
+    as minimap dots; chunks stay under 220 bytes.
 
 ## The core patch
 
