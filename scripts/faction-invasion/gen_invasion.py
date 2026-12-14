@@ -82,12 +82,14 @@ THEMES = [
     dict(key="darkiron", name="Dark Iron", faction="Dark Iron", marker=71432,
          stat="armor", amount=0.30, weight=1,
          faction_match=r"dark iron dwarves",
-         name_match=r"dark iron"),
+         name_match=r"dark iron",
+         exclude_match=r"Peasant|Citizen|Twilight's Hammer Ambassador|Arena Spectator|Weapon Technician"),
     dict(key="murloc", name="Murloc", faction="Murloc", marker=67828,
          stat="health", amount=0.10, weight=1,
          faction_match=r"murloc",
          name_match=r"murloc|mrgl",
-         types=(7,), exclude_match=r"Freed Greengill Slave|Gorloc"),
+         types=(7,),
+         exclude_match=r"Freed Greengill Slave|Gorloc|Chieftain Gurgleboggle|Chieftain Burblegobble"),
 ]
 
 # Curated zone entries from the zone scan (top outdoor zones). Each entry is
@@ -269,28 +271,57 @@ def build_roster(world: Path):
         types = theme.get("types")
         type_match = set(theme.get("type_match", ()))
         exclude_re = re.compile(theme["exclude_match"], re.I) if theme.get("exclude_match") else None
-        roster[theme["key"]] = {}
-        for band_index, (lo, hi) in enumerate(BANDS):
-            picked = []
-            for row in candidates:
-                if not (lo <= row["maxlevel"] <= hi):
-                    continue
-                if types is not None and row["type"] not in types:
-                    continue
-                haystack = row["name"] + " " + row["subname"]
-                if exclude_re and exclude_re.search(haystack):
-                    continue
-                if row["type"] in type_match or faction_re.search(row["faction"]) or name_re.search(haystack):
-                    picked.append(row)
+        qualified = []
+        for row in candidates:
+            if types is not None and row["type"] not in types:
+                continue
+            haystack = row["name"] + " " + row["subname"]
+            if exclude_re and exclude_re.search(haystack):
+                continue
+            if row["type"] in type_match or faction_re.search(row["faction"]) or name_re.search(haystack):
+                qualified.append(row)
+
+        used = set()
+        picked_by_band = []
+        for lo, hi in BANDS:
+            picked = [row for row in qualified if lo <= row["maxlevel"] <= hi]
             picked.sort(key=lambda r: (as_int(r["entry"]), r["name"]))
-            seen = set()
-            unique = []
+            selected = []
             for row in picked:
-                if row["entry"] in seen:
+                if row["entry"] in used:
                     continue
-                seen.add(row["entry"])
-                unique.append(row)
-            roster[theme["key"]][band_index] = unique[:LIMIT_PER_BAND]
+                used.add(row["entry"])
+                selected.append(row)
+                if len(selected) == LIMIT_PER_BAND:
+                    break
+            picked_by_band.append(selected)
+
+        # The module overrides the summoned creature's level at runtime, so a
+        # short band is filled from the same theme's remaining roster. Prefer
+        # the nearest native level; entries outside the band are still scaled
+        # to the player's target level by CreatureStatScale.
+        for band_index, (lo, hi) in enumerate(BANDS):
+            selected = picked_by_band[band_index]
+            if len(selected) >= LIMIT_PER_BAND:
+                continue
+            remaining = [row for row in qualified if row["entry"] not in used]
+
+            def distance(row):
+                level = row["maxlevel"]
+                if level < lo:
+                    return (lo - level, -level, as_int(row["entry"]))
+                if level > hi:
+                    return (level - hi, level, as_int(row["entry"]))
+                return (0, level, as_int(row["entry"]))
+
+            remaining.sort(key=distance)
+            for row in remaining:
+                if len(selected) >= LIMIT_PER_BAND:
+                    break
+                selected.append(row)
+                used.add(row["entry"])
+
+        roster[theme["key"]] = {band_index: picked_by_band[band_index] for band_index in range(len(BANDS))}
 
     return roster
 
