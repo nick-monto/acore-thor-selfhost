@@ -6,20 +6,22 @@ scaled by party size and LFG roles, with a per-player return item.
 ## Current state (Phase 3)
 
 - `mod-dungeon-maps` compiles, registers its world script, its two item scripts
-  and the Hearthstone spell script.
+  and the item-cast spell script.
 - `mod_dungeon_maps_dungeon` defines the Deadmines test dungeon: map `36`,
   entrance `(-16.4, -383.07, 61.78, 1.86)`, reference level `18`.
 - Custom items `92000` (Dungeon Map: The Deadmines) and `92001` (Return to
-  Original Location) use stock spell `8690` (Hearthstone) for the ten-second
-  cast bar and visual.
-- `spell_dungeon_maps_hearthstone` is bound to spell `8690`; it intercepts only
-  casts whose cast item is `92000`/`92001`, so a real Hearthstone keeps its
-  normal homebind teleport. Both item rows set explicit zero cooldown fields
-  so using a map does not inherit Hearthstone's 30-minute category cooldown.
+  Original Location) use duplicate spell `54318` (Hearthstone cast bar and
+  visual, dummy effect, no category cooldown). Stock Hearthstone `8690` is
+  untouched.
+- `spell_dungeon_maps_item_cast` is bound to spell `54318`; it runs only for
+  casts whose cast item is `92000`/`92001`. Both item rows set explicit zero
+  cooldown fields so using a map does not put the return item or another map
+  on cooldown.
 - Map use validates a 1–5 player online party, world location, no
   arena/battleground/instance, and a free bag slot for every online member,
-  then opens a Tank/Healer/Damage gossip menu for every online member. When
-  every member has chosen a role, the map owner's Hearthstone cast starts. On
+  then asks the `DungeonMaps` companion add-on to show a Tank/Healer/Damage
+  frame for every online member. When every member has chosen a role, the map
+  owner's cast starts. On
   cast completion it snapshots each member's current map/instance/position,
   creates a fresh Deadmines instance id and `InstanceSave`, binds the online
   party and party leader temporarily to it, creates the instance map, creates
@@ -43,7 +45,7 @@ Creature scaling by party size, role mix, and level remains for Phase 4.
 | `data/sql/world/base/dungeon_maps_10_schema.sql` | `mod_dungeon_maps_dungeon` definition table |
 | `data/sql/world/base/dungeon_maps_20_deadmines.sql` | Deadmines test row |
 | `data/sql/world/base/dungeon_maps_30_items.sql` | custom item templates `92000`–`92001` |
-| `data/sql/world/base/dungeon_maps_40_spell_scripts.sql` | binds spell `8690` to `spell_dungeon_maps_hearthstone` |
+| `data/sql/world/base/dungeon_maps_40_spell_scripts.sql` | binds spell `54318` to `spell_dungeon_maps_item_cast` |
 
 The characters table `character_dungeon_map_return` is created by the module
 at startup (`CREATE TABLE IF NOT EXISTS`) and stores, per return item GUID:

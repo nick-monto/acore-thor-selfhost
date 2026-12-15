@@ -1,9 +1,16 @@
--- mod-dungeon-maps: bind the Hearthstone spell to the module's script.
+-- mod-dungeon-maps: bind the duplicate Hearthstone spell 54318 to the module's
+-- script. Spell 8690 (real Hearthstone) is untouched. Delete any binding left
+-- by the earlier 8690 build before inserting the current one.
 --
--- The script only changes casts whose cast item is 92000 or 92001. Real
--- Hearthstones and the other core uses of spell 8690 keep the stock teleport.
--- ON DUPLICATE KEY UPDATE keeps the binding authoritative across re-applies.
+-- The script only changes casts whose cast item is 92000 or 92001.
+
+DELETE FROM `spell_script_names`
+WHERE `spell_id` = 8690
+  AND `ScriptName` IN ('spell_dungeon_maps_hearthstone', 'spell_dungeon_maps_item_cast');
+
+DELETE FROM `spell_script_names`
+WHERE `spell_id` = 54318;
 
 INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`)
-VALUES (8690, 'spell_dungeon_maps_hearthstone')
+VALUES (54318, 'spell_dungeon_maps_item_cast')
 ON DUPLICATE KEY UPDATE `ScriptName` = VALUES(`ScriptName`);

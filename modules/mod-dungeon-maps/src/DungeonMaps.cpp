@@ -5,17 +5,17 @@
  * the characters database, and handle the two custom items through their
  * stock Hearthstone spell cast.
  *
- * Both items borrow spell 8690 for the ten-second cast bar and visual. The map
- * item opens a role-selection menu first and starts the cast only after every
- * party member chooses; the return item validates before the cast starts. The
- * spell script bound to 8690 only replaces the homebind teleport when the cast
- * item is one of our two items; a real Hearthstone keeps the stock behavior.
+ * Both items borrow duplicate stock spell 54318 for the ten-second cast bar and
+ * visual 220; stock spell 8690 is untouched. The map item opens an add-on role
+ * selection frame first and starts the cast only after every party member
+ * chooses; the return item validates before the cast starts. The spell script
+ * bound to 54318 runs only when the cast item is one of our two items.
  *
- * Map use opens a role-selection menu for every online party member. Once all
- * members choose Tank, Healer or Damage, the map owner starts the Hearthstone
- * cast. On cast completion the map allocates a fresh Deadmines instance, binds
- * the party temporarily, creates per-member return items, and teleports the
- * party to the configured entrance. Creature scaling is a later phase.
+ * Map use opens a role-selection frame for every online party member. Once all
+ * members choose Tank, Healer or Damage, the map owner starts the cast. On
+ * cast completion the map allocates a fresh Deadmines instance, binds the
+ * party temporarily, creates per-member return items, and teleports the party
+ * to the configured entrance. Creature scaling is a later phase.
  */
 
 #include "dungeon_maps.h"
@@ -28,6 +28,7 @@
 #include <utility>
 #include <vector>
 
+#include "Chat.h"
 #include "Config.h"
 #include "DatabaseEnv.h"
 #include "DBCEnums.h"
@@ -48,7 +49,6 @@
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 #include "SpellScript.h"
-#include "ScriptedGossip.h"
 
 namespace
 {
@@ -143,12 +143,9 @@ namespace DungeonMaps
 
 namespace
 {
-    constexpr uint32 kMaxPartySize = 5;
+     constexpr uint32 kMaxPartySize = 5;
     constexpr char const* kDungeonKey = "deadmines";
-    constexpr uint32 kRoleMenuId = 92000;
-    constexpr uint32 kRoleActionTank = 92001;
-    constexpr uint32 kRoleActionHealer = 92002;
-    constexpr uint32 kRoleActionDamage = 92003;
+    constexpr char const* kAddonPrefix = "DMAP";
     constexpr uint32 kRoleSelectionTimeoutSeconds = 180;
 
     struct ReturnRecord
@@ -465,19 +462,19 @@ namespace
         if (item)
             player->SendEquipError(EQUIP_ERR_NONE, item, nullptr);
 
-        if (SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(DungeonMaps::HearthstoneSpellId))
+        if (SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(DungeonMaps::DungeonMapSpellId))
             Spell::SendCastResult(player, spellInfo, 0, SPELL_FAILED_CANT_DO_THAT_RIGHT_NOW);
     }
 
-    uint8 RoleFromAction(uint32 action)
+    uint8 RoleFromToken(std::string const& token)
     {
-        switch (action)
-        {
-            case kRoleActionTank: return lfg::PLAYER_ROLE_TANK;
-            case kRoleActionHealer: return lfg::PLAYER_ROLE_HEALER;
-            case kRoleActionDamage: return lfg::PLAYER_ROLE_DAMAGE;
-            default: return 0;
-        }
+        if (token == "tank")
+            return lfg::PLAYER_ROLE_TANK;
+        if (token == "healer")
+            return lfg::PLAYER_ROLE_HEALER;
+        if (token == "damage")
+            return lfg::PLAYER_ROLE_DAMAGE;
+        return 0;
     }
 
     char const* RoleLabel(uint8 role)
@@ -491,12 +488,21 @@ namespace
         }
     }
 
-    void CloseRoleMenu(Player* player)
+    void SendAddon(Player* player, std::string const& body)
     {
         if (!player)
             return;
-        ClearGossipMenuFor(player);
-        player->PlayerTalkClass->SendCloseGossip();
+
+        WorldPacket data;
+        ChatHandler::BuildChatPacket(data, CHAT_MSG_WHISPER, LANG_ADDON, player, player,
+                                     std::string(kAddonPrefix) + "\t" + body);
+        player->SendDirectMessage(&data);
+    }
+
+    void CloseRoleMenu(Player* player)
+    {
+        if (player)
+            SendAddon(player, "close");
     }
 
     void SendRoleMenu(Player* player)
@@ -504,12 +510,7 @@ namespace
         if (!player || !player->GetSession())
             return;
 
-        ClearGossipMenuFor(player);
-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Tank", GOSSIP_SENDER_MAIN, kRoleActionTank);
-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Healer", GOSSIP_SENDER_MAIN, kRoleActionHealer);
-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Damage", GOSSIP_SENDER_MAIN, kRoleActionDamage);
-        player->PlayerTalkClass->GetGossipMenu().SetMenuId(kRoleMenuId);
-        SendGossipMenuFor(player, 0, player->GetGUID());
+        SendAddon(player, "role");
         Notify(player, "Choose your role for the dungeon map.");
     }
 
@@ -650,7 +651,7 @@ namespace
             return false;
 
         SpellCastResult const result = owner->CastSpell(
-            owner, DungeonMaps::HearthstoneSpellId, false, item);
+            owner, DungeonMaps::DungeonMapSpellId, false, item);
         if (result != SPELL_CAST_OK)
         {
             reason = "Could not start the dungeon map cast.";
@@ -663,9 +664,8 @@ namespace
         return true;
     }
 
-    void HandleRoleSelection(Player* player, uint32 action)
+    void HandleRoleSelection(Player* player, uint8 role)
     {
-        uint8 const role = RoleFromAction(action);
         if (!player || !role)
             return;
 
@@ -739,6 +739,22 @@ namespace
             if (Player* member = ObjectAccessor::FindConnectedPlayer(memberGuid))
                 CloseRoleMenu(member);
         }
+    }
+
+    bool HandleAddonChat(Player* player, uint32 type, uint32 language, std::string& msg, Player* receiver)
+    {
+        if (!player || player != receiver || language != LANG_ADDON || type != CHAT_MSG_WHISPER)
+            return true;
+
+        constexpr char const* prefix = "DMAP\trole\t";
+        static constexpr size_t prefixLength = sizeof("DMAP\trole\t") - 1;
+        if (msg.compare(0, prefixLength, prefix) != 0)
+            return true;
+
+        std::string const token = msg.substr(prefixLength);
+        if (uint8 const role = RoleFromToken(token))
+            HandleRoleSelection(player, role);
+        return false;
     }
 
     bool ExecuteMapItemUse(Player* user, Item* item, Spell* spell)
@@ -1043,11 +1059,10 @@ namespace
     public:
         DungeonMapsPlayerScript() : PlayerScript("mod-dungeon-maps-player") { }
 
-        void OnPlayerGossipSelect(Player* player, uint32 menuId, uint32 sender, uint32 action) override
+        [[nodiscard]] bool OnPlayerCanUseChat(Player* player, uint32 type, uint32 language, std::string& msg,
+                                              Player* receiver) override
         {
-            if (menuId != kRoleMenuId || sender != GOSSIP_SENDER_MAIN)
-                return;
-            HandleRoleSelection(player, action);
+            return HandleAddonChat(player, type, language, msg, receiver);
         }
     };
 
@@ -1058,7 +1073,7 @@ namespace
 
         void OnSpellCastCancel(Spell* /*spell*/, Unit* caster, SpellInfo const* spellInfo, bool /*bySelf*/) override
         {
-            if (!caster || !spellInfo || spellInfo->Id != DungeonMaps::HearthstoneSpellId)
+            if (!caster || !spellInfo || spellInfo->Id != DungeonMaps::DungeonMapSpellId)
                 return;
             if (Player* player = caster->ToPlayer())
                 CancelRoleSelection(player->GetGUID(), "Dungeon map cast cancelled.");
@@ -1091,11 +1106,11 @@ namespace
         }
     };
 
-    class spell_dungeon_maps_hearthstone : public SpellScript
+    class spell_dungeon_maps_item_cast : public SpellScript
     {
-        PrepareSpellScript(spell_dungeon_maps_hearthstone);
+        PrepareSpellScript(spell_dungeon_maps_item_cast);
 
-        void HandleHit(SpellEffIndex effIndex)
+        void HandleCast()
         {
             Unit* caster = GetCaster();
             Player* player = caster ? caster->ToPlayer() : nullptr;
@@ -1109,11 +1124,6 @@ namespace
             if (!isMap && !isReturn)
                 return;
 
-            PreventHitDefaultEffect(effIndex);
-
-            if (GetHitUnit() != caster)
-                return;
-
             if (isMap)
                 ExecuteMapItemUse(player, item, GetSpell());
             else
@@ -1122,9 +1132,7 @@ namespace
 
         void Register() override
         {
-            OnEffectHitTarget += SpellEffectFn(
-                spell_dungeon_maps_hearthstone::HandleHit,
-                EFFECT_0, SPELL_EFFECT_TELEPORT_UNITS);
+            OnCast += SpellCastFn(spell_dungeon_maps_item_cast::HandleCast);
         }
     };
 
@@ -1163,5 +1171,5 @@ void AddDungeonMapsScripts()
     new DungeonReturnItemScript();
     new DungeonMapsPlayerScript();
     new DungeonMapsSpellCancelScript();
-    RegisterSpellScript(spell_dungeon_maps_hearthstone);
+    RegisterSpellScript(spell_dungeon_maps_item_cast);
 }
