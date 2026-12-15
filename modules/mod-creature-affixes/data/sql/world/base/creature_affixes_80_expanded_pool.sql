@@ -83,11 +83,13 @@ VALUES
 ('frostbound', 1, 'aura', 100301),
 ('frostbound', 2, 'aura', 100305),
 ('frostbound', 3, 'visual', 40158),
--- Venomous: area blight, slowed, physical damage, entangling growth.
+-- Venomous: area blight, slowed, physical damage, small green glow.
+-- 35468 was Seed of Revitalization Entangling Roots Visual; its vines filled
+-- the screen. 20371 is the stock small green glow already used by of the Serpent.
 ('venomous', 0, 'aura', 100309),
 ('venomous', 1, 'aura', 100301),
 ('venomous', 2, 'aura', 100304),
-('venomous', 3, 'visual', 35468),
+('venomous', 3, 'visual', 20371),
 -- Simple prefixes.
 ('cruel',    0, 'aura', 100304),
 ('sturdy',   0, 'aura', 100302),
@@ -205,7 +207,7 @@ VALUES
  0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
  0, 0, 1, 'Quick Casting', 0, -1),
 (100309, 384, 0, 0, 101, 0, 1, 1, 21,
- 129, 0, 0, 3, 0, 1, 0, 7, 89, 3000, 0,
+ 129, 0, 0, 3, 0, 1, 0, 13, 89, 3000, 0,
  0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
  0, 0, 8, 'Creeping Blight', 0, -1),
 (100311, 384, 0, 0, 101, 0, 1, 1, 21,
