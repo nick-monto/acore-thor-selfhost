@@ -5,15 +5,16 @@
  * the characters database, and handle the two custom items through their
  * stock Hearthstone spell cast.
  *
- * Both items borrow spell 8690 for the ten-second cast bar and visual. The
- * two ItemScript handlers validate the request before the cast starts and
- * return false so the normal spell cast is prepared. The spell script bound
- * to 8690 only replaces the homebind teleport when the cast item is one of
- * our two items; a real Hearthstone keeps the stock behavior.
+ * Both items borrow spell 8690 for the ten-second cast bar and visual. The map
+ * item opens a role-selection menu first and starts the cast only after every
+ * party member chooses; the return item validates before the cast starts. The
+ * spell script bound to 8690 only replaces the homebind teleport when the cast
+ * item is one of our two items; a real Hearthstone keeps the stock behavior.
  *
- * Map use allocates a fresh Deadmines instance, binds the online party (and
- * its leader) temporarily to that instance, creates the instance map, records
- * each member's return item with the issued instance id, and teleports the
+ * Map use opens a role-selection menu for every online party member. Once all
+ * members choose Tank, Healer or Damage, the map owner starts the Hearthstone
+ * cast. On cast completion the map allocates a fresh Deadmines instance, binds
+ * the party temporarily, creates per-member return items, and teleports the
  * party to the configured entrance. Creature scaling is a later phase.
  */
 
@@ -22,6 +23,7 @@
 #include <algorithm>
 #include <ctime>
 #include <map>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -46,6 +48,7 @@
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 #include "SpellScript.h"
+#include "ScriptedGossip.h"
 
 namespace
 {
@@ -142,8 +145,11 @@ namespace
 {
     constexpr uint32 kMaxPartySize = 5;
     constexpr char const* kDungeonKey = "deadmines";
-    constexpr uint8 kRoleMask = static_cast<uint8>(
-        lfg::PLAYER_ROLE_TANK | lfg::PLAYER_ROLE_HEALER | lfg::PLAYER_ROLE_DAMAGE);
+    constexpr uint32 kRoleMenuId = 92000;
+    constexpr uint32 kRoleActionTank = 92001;
+    constexpr uint32 kRoleActionHealer = 92002;
+    constexpr uint32 kRoleActionDamage = 92003;
+    constexpr uint32 kRoleSelectionTimeoutSeconds = 180;
 
     struct ReturnRecord
     {
@@ -179,6 +185,20 @@ namespace
         Player* PlayerPtr = nullptr;
         uint32 PreviousInstanceId = 0;
     };
+
+    struct PendingRoleSelection
+    {
+        ObjectGuid OwnerGuid;
+        ObjectGuid ItemGuid;
+        uint32 MapItemEntry = 0;
+        std::vector<ObjectGuid> Members;
+        std::map<ObjectGuid, uint8> Roles;
+        bool Casting = false;
+        uint32 CreatedTs = 0;
+    };
+
+    std::map<ObjectGuid, PendingRoleSelection> _roleSelections;
+    std::mutex _roleSelectionsMutex;
 
     uint32 NowEpoch()
     {
@@ -250,29 +270,10 @@ namespace
             itemGuid, ownerGuid);
     }
 
-    uint8 RoleBitsFor(Player* member)
-    {
-        if (!member)
-            return 0;
-
-        uint8 roles = static_cast<uint8>(sLFGMgr->GetRoles(member->GetGUID()) & kRoleMask);
-        if (roles)
-            return roles;
-
-        if (Group* group = member->GetGroup())
-        {
-            for (Group::MemberSlot const& slot : group->GetMemberSlots())
-            {
-                if (slot.guid == member->GetGUID())
-                    return static_cast<uint8>(slot.roles & kRoleMask);
-            }
-        }
-
-        return 0;
-    }
-
     bool BuildPartyPlans(Player* user, std::vector<PartyMemberPlan>& plans,
-                         DungeonMaps::Dungeon const*& dungeon, std::string& reason)
+                         DungeonMaps::Dungeon const*& dungeon, std::string& reason,
+                         std::map<ObjectGuid, uint8> const* selectedRoles = nullptr,
+                         bool requireRoles = false)
     {
         plans.clear();
         dungeon = nullptr;
@@ -357,12 +358,19 @@ namespace
                 return false;
             }
 
-            uint8 role = RoleBitsFor(member);
-            if (!role)
+            uint8 role = 0;
+            if (selectedRoles)
+            {
+                auto const it = selectedRoles->find(member->GetGUID());
+                if (it != selectedRoles->end())
+                    role = it->second;
+            }
+
+            if (requireRoles && !role)
             {
                 reason = multiMember
-                    ? "Every party member must select a dungeon finder role before using a dungeon map."
-                    : "Select a dungeon finder role before using a dungeon map.";
+                    ? "Every party member must choose a dungeon map role."
+                    : "Choose a dungeon map role to use the map.";
                 return false;
             }
 
@@ -390,19 +398,6 @@ namespace
         }
 
         return true;
-    }
-
-    bool ValidateMapUse(Player* user, Item* item, std::string& reason)
-    {
-        if (!item || item->GetEntry() != DungeonMaps::GetConfig().MapItemEntry)
-        {
-            reason = "This is not a dungeon map.";
-            return false;
-        }
-
-        std::vector<PartyMemberPlan> plans;
-        DungeonMaps::Dungeon const* dungeon = nullptr;
-        return BuildPartyPlans(user, plans, dungeon, reason);
     }
 
     bool ValidateReturnUse(Player* player, Item* item, ReturnRecord& record, std::string& reason)
@@ -474,20 +469,299 @@ namespace
             Spell::SendCastResult(player, spellInfo, 0, SPELL_FAILED_CANT_DO_THAT_RIGHT_NOW);
     }
 
-    bool ExecuteMapItemUse(Player* user, Item* item, Spell* spell)
+    uint8 RoleFromAction(uint32 action)
     {
-        std::string reason;
+        switch (action)
+        {
+            case kRoleActionTank: return lfg::PLAYER_ROLE_TANK;
+            case kRoleActionHealer: return lfg::PLAYER_ROLE_HEALER;
+            case kRoleActionDamage: return lfg::PLAYER_ROLE_DAMAGE;
+            default: return 0;
+        }
+    }
+
+    char const* RoleLabel(uint8 role)
+    {
+        switch (role)
+        {
+            case lfg::PLAYER_ROLE_TANK: return "Tank";
+            case lfg::PLAYER_ROLE_HEALER: return "Healer";
+            case lfg::PLAYER_ROLE_DAMAGE: return "Damage";
+            default: return "Unknown";
+        }
+    }
+
+    void CloseRoleMenu(Player* player)
+    {
+        if (!player)
+            return;
+        ClearGossipMenuFor(player);
+        player->PlayerTalkClass->SendCloseGossip();
+    }
+
+    void SendRoleMenu(Player* player)
+    {
+        if (!player || !player->GetSession())
+            return;
+
+        ClearGossipMenuFor(player);
+        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Tank", GOSSIP_SENDER_MAIN, kRoleActionTank);
+        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Healer", GOSSIP_SENDER_MAIN, kRoleActionHealer);
+        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Damage", GOSSIP_SENDER_MAIN, kRoleActionDamage);
+        player->PlayerTalkClass->GetGossipMenu().SetMenuId(kRoleMenuId);
+        SendGossipMenuFor(player, 0, player->GetGUID());
+        Notify(player, "Choose your role for the dungeon map.");
+    }
+
+    std::vector<ObjectGuid> PruneExpiredRoleSelections()
+    {
+        std::vector<ObjectGuid> expired;
+        uint32 const now = NowEpoch();
+        std::lock_guard<std::mutex> lock(_roleSelectionsMutex);
+        for (auto it = _roleSelections.begin(); it != _roleSelections.end();)
+        {
+            uint32 const created = it->second.CreatedTs;
+            if (now > created && now - created > kRoleSelectionTimeoutSeconds)
+            {
+                expired.insert(expired.end(), it->second.Members.begin(), it->second.Members.end());
+                it = _roleSelections.erase(it);
+            }
+            else
+                ++it;
+        }
+        return expired;
+    }
+
+    void NotifyExpiredRoleSelections(std::vector<ObjectGuid> const& expired)
+    {
+        for (ObjectGuid const& guid : expired)
+        {
+            if (Player* player = ObjectAccessor::FindConnectedPlayer(guid))
+            {
+                CloseRoleMenu(player);
+                Notify(player, "Dungeon map role selection expired.");
+            }
+        }
+    }
+
+    void CancelRoleSelection(ObjectGuid ownerGuid, std::string const& message)
+    {
+        std::vector<ObjectGuid> members;
+        {
+            std::lock_guard<std::mutex> lock(_roleSelectionsMutex);
+            auto it = _roleSelections.find(ownerGuid);
+            if (it != _roleSelections.end())
+            {
+                members = it->second.Members;
+                _roleSelections.erase(it);
+            }
+        }
+
+        for (ObjectGuid const& guid : members)
+        {
+            if (Player* player = ObjectAccessor::FindConnectedPlayer(guid))
+            {
+                CloseRoleMenu(player);
+                Notify(player, message);
+            }
+        }
+    }
+
+    bool TakeRoleSelection(ObjectGuid ownerGuid, std::map<ObjectGuid, uint8>& roles)
+    {
+        std::lock_guard<std::mutex> lock(_roleSelectionsMutex);
+        auto it = _roleSelections.find(ownerGuid);
+        if (it == _roleSelections.end())
+            return false;
+
+        roles = it->second.Roles;
+        _roleSelections.erase(it);
+        return true;
+    }
+
+    bool BeginRoleSelection(Player* user, Item* item, std::string& reason)
+    {
         std::vector<PartyMemberPlan> plans;
         DungeonMaps::Dungeon const* dungeon = nullptr;
         if (!BuildPartyPlans(user, plans, dungeon, reason))
-        {
-            Notify(user, reason);
             return false;
-        }
 
         if (!item || item->GetEntry() != DungeonMaps::GetConfig().MapItemEntry)
         {
+            reason = "This is not a dungeon map.";
+            return false;
+        }
+
+        PendingRoleSelection pending;
+        pending.OwnerGuid = user->GetGUID();
+        pending.ItemGuid = item->GetGUID();
+        pending.MapItemEntry = item->GetEntry();
+        pending.CreatedTs = NowEpoch();
+        for (PartyMemberPlan const& plan : plans)
+        {
+            pending.Members.push_back(plan.Member->GetGUID());
+            pending.Roles[plan.Member->GetGUID()] = 0;
+        }
+
+        NotifyExpiredRoleSelections(PruneExpiredRoleSelections());
+
+        {
+            std::lock_guard<std::mutex> lock(_roleSelectionsMutex);
+            for (auto const& entry : _roleSelections)
+            {
+                for (ObjectGuid const& memberGuid : pending.Members)
+                {
+                    if (std::find(entry.second.Members.begin(), entry.second.Members.end(), memberGuid) !=
+                        entry.second.Members.end())
+                    {
+                        reason = "A dungeon map role selection is already in progress for your party.";
+                        return false;
+                    }
+                }
+            }
+
+            _roleSelections[pending.OwnerGuid] = pending;
+        }
+
+        for (PartyMemberPlan const& plan : plans)
+            SendRoleMenu(plan.Member);
+        return true;
+    }
+
+    bool StartMapCast(PendingRoleSelection const& selection, std::string& reason)
+    {
+        Player* owner = ObjectAccessor::FindConnectedPlayer(selection.OwnerGuid);
+        if (!owner || !owner->IsInWorld() || !owner->IsAlive() || !owner->GetMap())
+        {
+            reason = "The dungeon map owner is no longer available.";
+            return false;
+        }
+
+        Item* item = owner->GetItemByGuid(selection.ItemGuid);
+        if (!item || item->GetEntry() != selection.MapItemEntry)
+        {
+            reason = "The dungeon map is no longer in your inventory.";
+            return false;
+        }
+
+        std::vector<PartyMemberPlan> plans;
+        DungeonMaps::Dungeon const* dungeon = nullptr;
+        if (!BuildPartyPlans(owner, plans, dungeon, reason, &selection.Roles, true))
+            return false;
+
+        SpellCastResult const result = owner->CastSpell(
+            owner, DungeonMaps::HearthstoneSpellId, false, item);
+        if (result != SPELL_CAST_OK)
+        {
+            reason = "Could not start the dungeon map cast.";
+            LOG_DEBUG("module", "mod-dungeon-maps: cast start failed for {} (result {})",
+                      owner->GetName(), uint32(result));
+            return false;
+        }
+
+        Notify(owner, "Roles chosen; casting the dungeon map.");
+        return true;
+    }
+
+    void HandleRoleSelection(Player* player, uint32 action)
+    {
+        uint8 const role = RoleFromAction(action);
+        if (!player || !role)
+            return;
+
+        NotifyExpiredRoleSelections(PruneExpiredRoleSelections());
+
+        ObjectGuid ownerGuid;
+        PendingRoleSelection snapshot;
+        bool alreadyChosen = false;
+        bool allChosen = false;
+        {
+            std::lock_guard<std::mutex> lock(_roleSelectionsMutex);
+            for (auto& entry : _roleSelections)
+            {
+                PendingRoleSelection& session = entry.second;
+                if (std::find(session.Members.begin(), session.Members.end(), player->GetGUID()) ==
+                    session.Members.end())
+                    continue;
+
+                ownerGuid = entry.first;
+                if (session.Casting || session.Roles[player->GetGUID()] != 0)
+                {
+                    alreadyChosen = true;
+                    break;
+                }
+
+                session.Roles[player->GetGUID()] = role;
+                allChosen = true;
+                for (ObjectGuid const& memberGuid : session.Members)
+                {
+                    if (session.Roles[memberGuid] == 0)
+                    {
+                        allChosen = false;
+                        break;
+                    }
+                }
+
+                if (allChosen)
+                {
+                    session.Casting = true;
+                    snapshot = session;
+                }
+                break;
+            }
+        }
+
+        CloseRoleMenu(player);
+        if (ownerGuid.IsEmpty())
+        {
+            Notify(player, "No dungeon map role selection is active.");
+            return;
+        }
+        if (alreadyChosen)
+        {
+            Notify(player, "You have already chosen a role for this dungeon map.");
+            return;
+        }
+
+        Notify(player, std::string("Role selected: ") + RoleLabel(role) + ".");
+        if (!allChosen)
+            return;
+
+        std::string reason;
+        if (!StartMapCast(snapshot, reason))
+        {
+            CancelRoleSelection(ownerGuid, reason.empty() ? "Could not start the dungeon map." : reason);
+            return;
+        }
+
+        for (ObjectGuid const& memberGuid : snapshot.Members)
+        {
+            if (Player* member = ObjectAccessor::FindConnectedPlayer(memberGuid))
+                CloseRoleMenu(member);
+        }
+    }
+
+    bool ExecuteMapItemUse(Player* user, Item* item, Spell* spell)
+    {
+        if (!item || item->GetEntry() != DungeonMaps::GetConfig().MapItemEntry)
+        {
             Notify(user, "This is not a dungeon map.");
+            return false;
+        }
+
+        std::map<ObjectGuid, uint8> selectedRoles;
+        if (!TakeRoleSelection(user->GetGUID(), selectedRoles))
+        {
+            Notify(user, "Dungeon map role selection is no longer active.");
+            return false;
+        }
+
+        std::string reason;
+        std::vector<PartyMemberPlan> plans;
+        DungeonMaps::Dungeon const* dungeon = nullptr;
+        if (!BuildPartyPlans(user, plans, dungeon, reason, &selectedRoles, true))
+        {
+            Notify(user, reason);
             return false;
         }
 
@@ -749,13 +1023,45 @@ namespace
         bool OnUse(Player* player, Item* item, SpellCastTargets const& /*targets*/) override
         {
             std::string reason;
-            if (!ValidateMapUse(player, item, reason))
+            if (!BeginRoleSelection(player, item, reason))
             {
                 RejectItemUse(player, item, reason);
-                return true;
             }
+            return true;
+        }
 
+        bool OnRemove(Player* player, Item* item) override
+        {
+            if (player && item && item->GetEntry() == DungeonMaps::GetConfig().MapItemEntry)
+                CancelRoleSelection(player->GetGUID(), "");
             return false;
+        }
+    };
+
+    class DungeonMapsPlayerScript : public PlayerScript
+    {
+    public:
+        DungeonMapsPlayerScript() : PlayerScript("mod-dungeon-maps-player") { }
+
+        void OnPlayerGossipSelect(Player* player, uint32 menuId, uint32 sender, uint32 action) override
+        {
+            if (menuId != kRoleMenuId || sender != GOSSIP_SENDER_MAIN)
+                return;
+            HandleRoleSelection(player, action);
+        }
+    };
+
+    class DungeonMapsSpellCancelScript : public AllSpellScript
+    {
+    public:
+        DungeonMapsSpellCancelScript() : AllSpellScript("mod-dungeon-maps-spell-cancel") { }
+
+        void OnSpellCastCancel(Spell* /*spell*/, Unit* caster, SpellInfo const* spellInfo, bool /*bySelf*/) override
+        {
+            if (!caster || !spellInfo || spellInfo->Id != DungeonMaps::HearthstoneSpellId)
+                return;
+            if (Player* player = caster->ToPlayer())
+                CancelRoleSelection(player->GetGUID(), "Dungeon map cast cancelled.");
         }
     };
 
@@ -855,5 +1161,7 @@ void AddDungeonMapsScripts()
     new DungeonMapsWorldScript();
     new DungeonMapItemScript();
     new DungeonReturnItemScript();
+    new DungeonMapsPlayerScript();
+    new DungeonMapsSpellCancelScript();
     RegisterSpellScript(spell_dungeon_maps_hearthstone);
 }

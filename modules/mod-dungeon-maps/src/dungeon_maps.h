@@ -3,8 +3,9 @@
  *
  * Phase 3: configuration, the Deadmines dungeon definition loaded from
  * `mod_dungeon_maps_dungeon`, the characters return-record table, fresh
- * instance creation and party entry, and the stock Hearthstone spell id
- * shared by the map and return items. Creature scaling remains a later phase.
+ * instance creation and party entry, role selection through the item's gossip
+ * menu, and the stock Hearthstone spell id shared by the map and return items.
+ * Creature scaling remains a later phase.
  */
 
 #ifndef MOD_DUNGEON_MAPS_H

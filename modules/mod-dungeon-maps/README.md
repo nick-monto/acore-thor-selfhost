@@ -14,10 +14,13 @@ scaled by party size and LFG roles, with a per-player return item.
   cast bar and visual.
 - `spell_dungeon_maps_hearthstone` is bound to spell `8690`; it intercepts only
   casts whose cast item is `92000`/`92001`, so a real Hearthstone keeps its
-  normal homebind teleport.
-- Map use validates a 1–5 player online party, non-zero LFG roles, world
-  location, no arena/battleground/instance, and a free bag slot for every
-  online member. It snapshots each member's current map/instance/position,
+  normal homebind teleport. Both item rows set explicit zero cooldown fields
+  so using a map does not inherit Hearthstone's 30-minute category cooldown.
+- Map use validates a 1–5 player online party, world location, no
+  arena/battleground/instance, and a free bag slot for every online member,
+  then opens a Tank/Healer/Damage gossip menu for every online member. When
+  every member has chosen a role, the map owner's Hearthstone cast starts. On
+  cast completion it snapshots each member's current map/instance/position,
   creates a fresh Deadmines instance id and `InstanceSave`, binds the online
   party and party leader temporarily to it, creates the instance map, creates
   one soulbound return item per member with the issued instance id, persists

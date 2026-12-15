@@ -5,8 +5,8 @@
 ########################################
 #
 # Dungeon-map definitions live in `mod_dungeon_maps_dungeon`. Phase 3 adds
-# Hearthstone-cast item use, fresh instance entry, and per-player return items;
-# creature scaling is added by a later phase.
+# role selection before the Hearthstone-cast item use, fresh instance entry,
+# and per-player return items; creature scaling is added by a later phase.
 #
 
 #
