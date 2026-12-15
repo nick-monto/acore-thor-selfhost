@@ -81,9 +81,11 @@ rows made from two or three stat/area auras plus a stock visual:
 | Affix | of the Bear, of the Ox, of the Wolf, of the Falcon, of the Turtle, of the Serpent, of the Moon, of the Boar, of the Wraith, of the Colossus | of the Corruption, of the Inferno, of the Glacier, of the Plague, of the Storm |
 
 Gilded gains the stock `57718` Harpoon Loot Sparkles visual. The other complex
-rows use `35471`, `45421`, `40158`, `20371`, `55928`, `47706`, `49702` and
+rows use `18951`, `45421`, `40158`, `20371`, `55928`, `47706`, `49702` and
 `45213`; all are stock permanent visuals, so the client needs no Spell.dbc
-patch. Venomous uses `20371` `Tag: Green Glow`; the original `35468` was the
+patch. Feral uses `18951` `Spirit Particles (green)`; the original `35471` was
+the Seed of Revitalization Giant Insect Swarm visual, whose model filled the
+screen. Venomous uses `20371` `Tag: Green Glow`; the original `35468` was the
 Seed of Revitalization Entangling Roots visual, whose vines filled the screen.
 The data-driven simple rows use one hidden custom aura (100300–100312) plus one
 stock visual cue; Vicious, Gilded and of the Bear keep their native effects. No

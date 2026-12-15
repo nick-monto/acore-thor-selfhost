@@ -65,11 +65,14 @@ INSERT INTO `mod_creature_affixes_modifier_effect`
 (`modifier_key`, `sort_order`, `role`, `spell_id`)
 VALUES
 ('gilded', 0, 'visual', 57718),
--- Feral: fast, frail, physically dangerous, insect swarm.
+-- Feral: fast, frail, physically dangerous, small green spirit particles.
+-- 35471 was Seed of Revitalization Giant Insect Swarm Visual; its model filled
+-- the screen. 18951 is a stock permanent dummy aura with a subtle green
+-- particle effect and no gameplay effect.
 ('feral', 0, 'aura', 100300),
 ('feral', 1, 'aura', 100303),
 ('feral', 2, 'aura', 100304),
-('feral', 3, 'visual', 35471),
+('feral', 3, 'visual', 18951),
 -- Blazing: fast, magically dangerous, frail, fire spiral.
 ('blazing', 0, 'aura', 100300),
 ('blazing', 1, 'aura', 100305),
