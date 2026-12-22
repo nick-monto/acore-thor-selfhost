@@ -1,16 +1,20 @@
 /*
  * mod-dungeon-maps - implementation.
  *
- * Item-keyed dungeon definitions, role selection through the companion add-on,
- * fresh instance creation, per-player return items, party/role-aware creature
- * scaling, level-appropriate loot replacement, and required-boss tracking with
- * per-boss satchel rewards.
+ * LFG-entry and slice definitions, role selection through the companion add-on,
+ * fresh instance creation, per-player return items, party/role/quality-aware
+ * creature scaling, level-appropriate loot replacement, encounter-based
+ * required-boss tracking with satchel rewards, map drops and completion map
+ * rewards.
  */
 
 #include "dungeon_maps.h"
 
 #include <algorithm>
+#include <cmath>
 #include <ctime>
+#include <limits>
+#include <list>
 #include <map>
 #include <mutex>
 #include <set>
@@ -18,12 +22,15 @@
 #include <utility>
 #include <vector>
 
+#include "../../mod-creature-affixes/src/creature_affixes.h"
+
 #include "Chat.h"
 #include "Config.h"
 #include "Creature.h"
 #include "DatabaseEnv.h"
 #include "DBCEnums.h"
 #include "DBCStores.h"
+#include "GlobalScript.h"
 #include "Group.h"
 #include "GroupReference.h"
 #include "InstanceSaveMgr.h"
@@ -49,25 +56,51 @@ namespace
     struct DungeonRun
     {
         std::string Key;
+        std::string SliceKey;
+        uint32 ItemEntry = 0;
+        uint8 Quality = 0;
         uint32 MapId = 0;
         uint32 InstanceId = 0;
+        ObjectGuid OwnerGuid;
         uint8 EffectiveLevel = 1;
         uint8 PartySize = 0;
         uint8 Tanks = 0;
         uint8 Healers = 0;
         uint8 Damages = 0;
         std::set<uint32> PartyGuids;
-        std::set<uint32> RequiredBosses;
-        std::set<uint32> DefeatedBosses;
+        std::set<uint32> RequiredEncounters;
+        std::set<uint32> DefeatedEncounters;
         bool Completed = false;
     };
 
     DungeonMaps::Config _config;
     std::map<std::string, DungeonMaps::Dungeon> _dungeons;
-    std::map<uint32, std::string> _itemToKey;
+    std::map<std::string, DungeonMaps::Slice> _slices;
+    std::map<uint32, DungeonMaps::Item> _items;
+    std::map<std::string, std::vector<std::string>> _layoutSlices;
     std::map<std::pair<uint32, uint32>, DungeonRun> _runs;
     std::mutex _runsMutex;
     std::map<std::pair<uint8, uint8>, std::vector<uint32>> _lootPools;
+    std::set<Loot const*> _goldScaledLoot;
+    std::mutex _lootGoldMutex;
+
+    float QualityScalingMultiplier(uint8 quality)
+    {
+        static constexpr float values[] = {1.0f, 1.10f, 1.25f, 1.45f};
+        return values[std::min<uint8>(quality, 3)];
+    }
+
+    float QualityRewardMultiplier(uint8 quality)
+    {
+        static constexpr float values[] = {1.0f, 1.10f, 1.25f, 1.50f};
+        return values[std::min<uint8>(quality, 3)];
+    }
+
+    float QualityAffixMultiplier(uint8 quality)
+    {
+        static constexpr float values[] = {1.0f, 1.5f, 2.0f, 3.0f};
+        return values[std::min<uint8>(quality, 3)];
+    }
 }
 
 namespace DungeonMaps
@@ -84,95 +117,182 @@ namespace DungeonMaps
         _config.ScalingEnable = sConfigMgr->GetOption<bool>("DungeonMaps.ScalingEnable", true);
         _config.LootScalingEnable = sConfigMgr->GetOption<bool>("DungeonMaps.LootScalingEnable", true);
         _config.BossSatchelEnable = sConfigMgr->GetOption<bool>("DungeonMaps.BossSatchelEnable", true);
+        _config.QualityEffectsEnable = sConfigMgr->GetOption<bool>("DungeonMaps.QualityEffectsEnable", true);
+        _config.MapDropEnable = sConfigMgr->GetOption<bool>("DungeonMaps.MapDropEnable", true);
+        _config.MapDropNormalChance = std::clamp(
+            sConfigMgr->GetOption<float>("DungeonMaps.MapDropNormalChance", 0.5f), 0.0f, 100.0f);
+        _config.MapDropEliteChance = std::clamp(
+            sConfigMgr->GetOption<float>("DungeonMaps.MapDropEliteChance", 2.0f), 0.0f, 100.0f);
+        _config.MapDropBossChance = std::clamp(
+            sConfigMgr->GetOption<float>("DungeonMaps.MapDropBossChance", 10.0f), 0.0f, 100.0f);
+        _config.CompletionRewardEnable = sConfigMgr->GetOption<bool>("DungeonMaps.CompletionRewardEnable", true);
         _config.Debug = sConfigMgr->GetOption<bool>("DungeonMaps.Debug", false);
     }
 
     void LoadData()
     {
         _dungeons.clear();
-        _itemToKey.clear();
+        _slices.clear();
+        _items.clear();
+        _layoutSlices.clear();
 
-        QueryResult result = WorldDatabase.Query(
-            "SELECT `dungeon_key`, `name`, `item_entry`, `map_id`, `entrance_x`, `entrance_y`, "
-            "`entrance_z`, `entrance_o`, `reference_level`, `enabled` "
-            "FROM `mod_dungeon_maps_dungeon` ORDER BY `dungeon_key`");
-        if (!result)
+        if (QueryResult dungeonResult = WorldDatabase.Query(
+                "SELECT `dungeon_key`, `lfg_dungeon_id`, `layout_key`, `name`, `map_id`, "
+                "`difficulty`, `unlock_level`, `reference_level`, `enabled` "
+                "FROM `mod_dungeon_maps_dungeon` ORDER BY `dungeon_key`"))
+        {
+            do
+            {
+                Field* fields = dungeonResult->Fetch();
+                Dungeon dungeon;
+                dungeon.Key = fields[0].Get<std::string>();
+                dungeon.LfgDungeonId = fields[1].Get<uint32>();
+                dungeon.LayoutKey = fields[2].Get<std::string>();
+                dungeon.Name = fields[3].Get<std::string>();
+                dungeon.MapId = fields[4].Get<uint32>();
+                dungeon.Difficulty = fields[5].Get<uint8>();
+                dungeon.UnlockLevel = static_cast<uint8>(fields[6].Get<uint32>());
+                dungeon.ReferenceLevel = static_cast<uint8>(fields[7].Get<uint32>());
+                dungeon.Enabled = fields[8].Get<uint8>() != 0;
+
+                if (dungeon.Key.empty() || dungeon.LfgDungeonId == 0 || dungeon.LayoutKey.empty() ||
+                    dungeon.MapId == 0 || dungeon.Difficulty > 1 || dungeon.UnlockLevel == 0 ||
+                    dungeon.UnlockLevel > 80 || dungeon.ReferenceLevel == 0 ||
+                    dungeon.ReferenceLevel > 80)
+                {
+                    LOG_ERROR("module",
+                              "mod-dungeon-maps: skipping invalid dungeon row '{}' (map {}, difficulty {}, unlock {}, reference {})",
+                              dungeon.Key, dungeon.MapId, dungeon.Difficulty,
+                              dungeon.UnlockLevel, dungeon.ReferenceLevel);
+                    continue;
+                }
+                _dungeons.emplace(dungeon.Key, dungeon);
+            } while (dungeonResult->NextRow());
+        }
+        else
         {
             LOG_WARN("module", "mod-dungeon-maps: mod_dungeon_maps_dungeon is empty; no dungeon can be used");
             return;
         }
 
-        do
+        if (QueryResult sliceResult = WorldDatabase.Query(
+                "SELECT `slice_key`, `layout_key`, `name`, `start_x`, `start_y`, `start_z`, "
+                "`start_o`, `unlock_level`, `enabled` FROM `mod_dungeon_maps_slice` "
+                "ORDER BY `layout_key`, `slice_key`"))
         {
-            Field* fields = result->Fetch();
-
-            Dungeon dungeon;
-            dungeon.Key = fields[0].Get<std::string>();
-            dungeon.Name = fields[1].Get<std::string>();
-            dungeon.ItemEntry = fields[2].Get<uint32>();
-            dungeon.MapId = fields[3].Get<uint32>();
-            dungeon.EntranceX = fields[4].Get<float>();
-            dungeon.EntranceY = fields[5].Get<float>();
-            dungeon.EntranceZ = fields[6].Get<float>();
-            dungeon.EntranceO = fields[7].Get<float>();
-            dungeon.ReferenceLevel = static_cast<uint8>(fields[8].Get<uint32>());
-            dungeon.Enabled = fields[9].Get<uint8>() != 0;
-
-            if (dungeon.Key.empty() || dungeon.ItemEntry == 0 || dungeon.MapId == 0 ||
-                dungeon.ReferenceLevel == 0 || dungeon.ReferenceLevel > 80)
+            do
             {
-                LOG_ERROR("module",
-                          "mod-dungeon-maps: skipping invalid dungeon row '{}' (item {}, map {}, reference level {})",
-                          dungeon.Key, dungeon.ItemEntry, dungeon.MapId, dungeon.ReferenceLevel);
-                continue;
-            }
+                Field* fields = sliceResult->Fetch();
+                Slice slice;
+                slice.Key = fields[0].Get<std::string>();
+                slice.LayoutKey = fields[1].Get<std::string>();
+                slice.Name = fields[2].Get<std::string>();
+                slice.StartX = fields[3].Get<float>();
+                slice.StartY = fields[4].Get<float>();
+                slice.StartZ = fields[5].Get<float>();
+                slice.StartO = fields[6].Get<float>();
+                slice.UnlockLevel = static_cast<uint8>(fields[7].Get<uint32>());
+                slice.Enabled = fields[8].Get<uint8>() != 0;
 
-            if (_itemToKey.count(dungeon.ItemEntry))
-            {
-                LOG_ERROR("module",
-                          "mod-dungeon-maps: skipping dungeon '{}' because item {} is already mapped",
-                          dungeon.Key, dungeon.ItemEntry);
-                continue;
-            }
-
-            if (!sObjectMgr->GetItemTemplate(dungeon.ItemEntry))
-            {
-                LOG_ERROR("module",
-                          "mod-dungeon-maps: skipping dungeon '{}' because item {} does not exist",
-                          dungeon.Key, dungeon.ItemEntry);
-                continue;
-            }
-
-            _itemToKey.emplace(dungeon.ItemEntry, dungeon.Key);
-            _dungeons.emplace(dungeon.Key, dungeon);
-        } while (result->NextRow());
+                if (slice.Key.empty() || slice.LayoutKey.empty() || slice.Name.empty() ||
+                    !std::isfinite(slice.StartX) || !std::isfinite(slice.StartY) ||
+                    !std::isfinite(slice.StartZ) || !std::isfinite(slice.StartO) ||
+                    slice.UnlockLevel == 0 || slice.UnlockLevel > 80)
+                {
+                    LOG_ERROR("module",
+                              "mod-dungeon-maps: skipping invalid slice row '{}' (layout {}, unlock {})",
+                              slice.Key, slice.LayoutKey, slice.UnlockLevel);
+                    continue;
+                }
+                _layoutSlices[slice.LayoutKey].push_back(slice.Key);
+                _slices.emplace(slice.Key, slice);
+            } while (sliceResult->NextRow());
+        }
 
         if (QueryResult bossResult = WorldDatabase.Query(
-                "SELECT `dungeon_key`, `boss_entry` FROM `mod_dungeon_maps_boss` ORDER BY `dungeon_key`, `boss_entry`"))
+                "SELECT `slice_key`, `encounter_id`, `heroic_encounter_id`, `boss_entry`, "
+                "`boss_name`, `boss_order` FROM `mod_dungeon_maps_slice_boss` "
+                "ORDER BY `slice_key`, `boss_order`, `encounter_id`"))
         {
             do
             {
                 Field* fields = bossResult->Fetch();
-                std::string const key = fields[0].Get<std::string>();
-                uint32 const bossEntry = fields[1].Get<uint32>();
-                auto it = _dungeons.find(key);
-                if (it == _dungeons.end())
+                std::string const sliceKey = fields[0].Get<std::string>();
+                uint32 const encounterId = fields[1].Get<uint32>();
+                uint32 const heroicEncounterId = fields[2].Get<uint32>();
+                uint32 const bossEntry = fields[3].Get<uint32>();
+                std::string const bossName = fields[4].Get<std::string>();
+                uint8 const bossOrder = fields[5].Get<uint8>();
+
+                auto sliceIt = _slices.find(sliceKey);
+                if (sliceIt == _slices.end())
                 {
-                    LOG_WARN("module", "mod-dungeon-maps: boss {} references unknown dungeon '{}'",
-                             bossEntry, key);
+                    LOG_WARN("module", "mod-dungeon-maps: encounter {} references unknown slice '{}'",
+                             encounterId, sliceKey);
                     continue;
                 }
-                if (!bossEntry || !sObjectMgr->GetCreatureTemplate(bossEntry))
+                if (!encounterId || !sDungeonEncounterStore.LookupEntry(encounterId))
                 {
-                    LOG_WARN("module", "mod-dungeon-maps: dungeon '{}' references missing boss {}",
-                             key, bossEntry);
+                    LOG_WARN("module", "mod-dungeon-maps: slice '{}' references missing encounter {}",
+                             sliceKey, encounterId);
                     continue;
                 }
-                it->second.Bosses.push_back(bossEntry);
+                if (heroicEncounterId && !sDungeonEncounterStore.LookupEntry(heroicEncounterId))
+                {
+                    LOG_WARN("module", "mod-dungeon-maps: slice '{}' references missing heroic encounter {}",
+                             sliceKey, heroicEncounterId);
+                    continue;
+                }
+                if (bossEntry && !sObjectMgr->GetCreatureTemplate(bossEntry))
+                {
+                    LOG_WARN("module", "mod-dungeon-maps: slice '{}' references missing boss entry {}",
+                             sliceKey, bossEntry);
+                }
+                sliceIt->second.Bosses.push_back(
+                    {encounterId, heroicEncounterId, bossEntry, bossName, bossOrder});
             } while (bossResult->NextRow());
         }
 
-        LOG_INFO("module", "mod-dungeon-maps: loaded {} dungeon definition(s)", _dungeons.size());
+        if (QueryResult itemResult = WorldDatabase.Query(
+                "SELECT `item_entry`, `dungeon_key`, `slice_key`, `quality` "
+                "FROM `mod_dungeon_maps_item` ORDER BY `item_entry`"))
+        {
+            do
+            {
+                Field* fields = itemResult->Fetch();
+                Item item;
+                item.ItemEntry = fields[0].Get<uint32>();
+                item.DungeonKey = fields[1].Get<std::string>();
+                item.SliceKey = fields[2].Get<std::string>();
+                item.Quality = fields[3].Get<uint8>();
+
+                auto dungeonIt = _dungeons.find(item.DungeonKey);
+                auto sliceIt = _slices.find(item.SliceKey);
+                if (dungeonIt == _dungeons.end() || sliceIt == _slices.end() ||
+                    sliceIt->second.LayoutKey != dungeonIt->second.LayoutKey ||
+                    item.Quality > 3 || !sObjectMgr->GetItemTemplate(item.ItemEntry))
+                {
+                    LOG_ERROR("module",
+                              "mod-dungeon-maps: skipping invalid item row {} (dungeon '{}', slice '{}', quality {})",
+                              item.ItemEntry, item.DungeonKey, item.SliceKey, item.Quality);
+                    continue;
+                }
+                item.UnlockLevel = std::max(dungeonIt->second.UnlockLevel, sliceIt->second.UnlockLevel);
+                _items.emplace(item.ItemEntry, item);
+            } while (itemResult->NextRow());
+        }
+
+        for (auto const& entry : _dungeons)
+        {
+            if (_layoutSlices.find(entry.second.LayoutKey) == _layoutSlices.end())
+            {
+                LOG_WARN("module", "mod-dungeon-maps: dungeon '{}' has no slices for layout '{}'",
+                         entry.first, entry.second.LayoutKey);
+            }
+        }
+
+        LOG_INFO("module", "mod-dungeon-maps: loaded {} dungeon entries, {} slices, {} items",
+                 _dungeons.size(), _slices.size(), _items.size());
     }
 
     void LoadLootPools()
@@ -235,12 +355,16 @@ namespace DungeonMaps
         return it == _dungeons.end() ? nullptr : &it->second;
     }
 
-    Dungeon const* FindDungeonByItem(uint32_t itemEntry)
+    Slice const* FindSlice(std::string const& key)
     {
-        auto keyIt = _itemToKey.find(itemEntry);
-        if (keyIt == _itemToKey.end())
-            return nullptr;
-        return FindDungeon(keyIt->second);
+        auto it = _slices.find(key);
+        return it == _slices.end() ? nullptr : &it->second;
+    }
+
+    Item const* FindItem(uint32_t itemEntry)
+    {
+        auto it = _items.find(itemEntry);
+        return it == _items.end() ? nullptr : &it->second;
     }
 }
 
@@ -308,7 +432,8 @@ namespace
         return static_cast<uint32>(std::time(nullptr));
     }
 
-    void RollbackBindings(std::vector<BindTarget> const& bound, uint32 mapId, InstanceSave* save)
+    void RollbackBindings(std::vector<BindTarget> const& bound, uint32 mapId, InstanceSave* save,
+                          Difficulty difficulty)
     {
         for (auto it = bound.rbegin(); it != bound.rend(); ++it)
         {
@@ -322,12 +447,66 @@ namespace
             }
 
             sInstanceSaveMgr->PlayerUnbindInstance(
-                it->Guid, mapId, DUNGEON_DIFFICULTY_NORMAL, true, it->PlayerPtr);
+                it->Guid, mapId, difficulty, true, it->PlayerPtr);
         }
 
         if (save)
             sInstanceSaveMgr->DeleteInstanceSaveIfNeeded(save, false);
     }
+
+    struct DifficultyGuard
+    {
+        Group* GroupPtr = nullptr;
+        Difficulty PreviousGroup = DUNGEON_DIFFICULTY_NORMAL;
+        std::vector<std::pair<Player*, Difficulty>> PreviousPlayers;
+        bool Active = false;
+
+        void Apply(Group* group, std::vector<PartyMemberPlan> const& plans, Difficulty difficulty)
+        {
+            GroupPtr = group;
+            if (group)
+            {
+                PreviousGroup = group->GetDifficulty(false);
+                group->SetDungeonDifficulty(difficulty);
+            }
+            else
+            {
+                for (PartyMemberPlan const& plan : plans)
+                {
+                    if (!plan.Member)
+                        continue;
+                    PreviousPlayers.emplace_back(plan.Member, plan.Member->GetDungeonDifficulty());
+                    plan.Member->SetDungeonDifficulty(difficulty);
+                }
+            }
+            Active = true;
+        }
+
+        ~DifficultyGuard()
+        {
+            Restore();
+        }
+
+        void Restore()
+        {
+            if (!Active)
+                return;
+            if (GroupPtr)
+                GroupPtr->SetDungeonDifficulty(PreviousGroup);
+            else
+            {
+                for (auto const& entry : PreviousPlayers)
+                    if (entry.first)
+                        entry.first->SetDungeonDifficulty(entry.second);
+            }
+            Active = false;
+        }
+
+        void Commit()
+        {
+            Active = false;
+        }
+    };
 
     void DestroyReturnItems(std::vector<std::pair<Player*, Item*>> const& created)
     {
@@ -373,13 +552,18 @@ namespace
             itemGuid, ownerGuid);
     }
 
-    void RegisterRun(DungeonMaps::Dungeon const& dungeon, uint32 instanceId,
-                     std::vector<PartyMemberPlan> const& plans)
+    void RegisterRun(DungeonMaps::Item const& item, DungeonMaps::Dungeon const& dungeon,
+                     DungeonMaps::Slice const& slice, uint32 instanceId,
+                     std::vector<PartyMemberPlan> const& plans, ObjectGuid ownerGuid)
     {
         DungeonRun run;
         run.Key = dungeon.Key;
+        run.SliceKey = slice.Key;
+        run.ItemEntry = item.ItemEntry;
+        run.Quality = item.Quality;
         run.MapId = dungeon.MapId;
         run.InstanceId = instanceId;
+        run.OwnerGuid = ownerGuid;
         run.PartySize = static_cast<uint8>(plans.size());
 
         uint32 levelSum = 0;
@@ -405,8 +589,18 @@ namespace
 
         if (!plans.empty())
             run.EffectiveLevel = static_cast<uint8>(std::clamp<uint32>(levelSum / plans.size(), 1, 80));
-        for (uint32 bossEntry : dungeon.Bosses)
-            run.RequiredBosses.insert(bossEntry);
+        for (DungeonMaps::SliceBoss const& boss : slice.Bosses)
+        {
+            uint32 const encounterId = dungeon.Difficulty && boss.HeroicEncounterId
+                ? boss.HeroicEncounterId : boss.EncounterId;
+            if (encounterId)
+                run.RequiredEncounters.insert(encounterId);
+        }
+
+        float const affixMultiplier = _config.QualityEffectsEnable
+            ? QualityAffixMultiplier(run.Quality) : 1.0f;
+        CreatureAffixes::Manager::instance().SetInstanceRollMultiplier(
+            run.MapId, run.InstanceId, affixMultiplier);
 
         std::lock_guard<std::mutex> lock(_runsMutex);
         _runs[{run.MapId, run.InstanceId}] = std::move(run);
@@ -414,6 +608,7 @@ namespace
 
     void UnregisterRun(uint32 mapId, uint32 instanceId)
     {
+        CreatureAffixes::Manager::instance().ClearInstanceRollMultiplier(mapId, instanceId);
         std::lock_guard<std::mutex> lock(_runsMutex);
         _runs.erase({mapId, instanceId});
     }
@@ -463,12 +658,15 @@ namespace
     }
 
     bool BuildPartyPlans(Player* user, uint32 mapItemEntry, std::vector<PartyMemberPlan>& plans,
-                         DungeonMaps::Dungeon const*& dungeon, std::string& reason,
+                         DungeonMaps::Item const*& itemDef, DungeonMaps::Dungeon const*& dungeon,
+                         DungeonMaps::Slice const*& slice, std::string& reason,
                          std::map<ObjectGuid, uint8> const* selectedRoles = nullptr,
                          bool requireRoles = false)
     {
         plans.clear();
+        itemDef = nullptr;
         dungeon = nullptr;
+        slice = nullptr;
 
         DungeonMaps::Config const& config = DungeonMaps::GetConfig();
         if (!config.Enable)
@@ -501,10 +699,23 @@ namespace
             return false;
         }
 
-        dungeon = DungeonMaps::FindDungeonByItem(mapItemEntry);
-        if (!dungeon || !dungeon->Enabled)
+        itemDef = DungeonMaps::FindItem(mapItemEntry);
+        if (!itemDef)
         {
             reason = "This dungeon map is unavailable.";
+            return false;
+        }
+        dungeon = DungeonMaps::FindDungeon(itemDef->DungeonKey);
+        slice = DungeonMaps::FindSlice(itemDef->SliceKey);
+        if (!dungeon || !dungeon->Enabled || !slice || !slice->Enabled)
+        {
+            reason = "This dungeon map is unavailable.";
+            return false;
+        }
+        if (user->GetLevel() < itemDef->UnlockLevel)
+        {
+            reason = "You must be level " + std::to_string(itemDef->UnlockLevel) +
+                     " to use this dungeon map.";
             return false;
         }
 
@@ -777,15 +988,17 @@ namespace
 
     bool BeginRoleSelection(Player* user, Item* item, std::string& reason)
     {
-        if (!item || !DungeonMaps::FindDungeonByItem(item->GetEntry()))
+        if (!item || !DungeonMaps::FindItem(item->GetEntry()))
         {
             reason = "This is not a dungeon map.";
             return false;
         }
 
         std::vector<PartyMemberPlan> plans;
+        DungeonMaps::Item const* itemDef = nullptr;
         DungeonMaps::Dungeon const* dungeon = nullptr;
-        if (!BuildPartyPlans(user, item->GetEntry(), plans, dungeon, reason))
+        DungeonMaps::Slice const* slice = nullptr;
+        if (!BuildPartyPlans(user, item->GetEntry(), plans, itemDef, dungeon, slice, reason))
             return false;
 
         PendingRoleSelection pending;
@@ -841,8 +1054,11 @@ namespace
         }
 
         std::vector<PartyMemberPlan> plans;
+        DungeonMaps::Item const* itemDef = nullptr;
         DungeonMaps::Dungeon const* dungeon = nullptr;
-        if (!BuildPartyPlans(owner, selection.MapItemEntry, plans, dungeon, reason, &selection.Roles, true))
+        DungeonMaps::Slice const* slice = nullptr;
+        if (!BuildPartyPlans(owner, selection.MapItemEntry, plans, itemDef, dungeon, slice, reason,
+                             &selection.Roles, true))
             return false;
 
         SpellCastResult const result = owner->CastSpell(
@@ -954,7 +1170,7 @@ namespace
 
     bool ExecuteMapItemUse(Player* user, Item* item, Spell* spell)
     {
-        if (!item || !DungeonMaps::FindDungeonByItem(item->GetEntry()))
+        if (!item || !DungeonMaps::FindItem(item->GetEntry()))
         {
             Notify(user, "This is not a dungeon map.");
             return false;
@@ -969,8 +1185,11 @@ namespace
 
         std::string reason;
         std::vector<PartyMemberPlan> plans;
+        DungeonMaps::Item const* itemDef = nullptr;
         DungeonMaps::Dungeon const* dungeon = nullptr;
-        if (!BuildPartyPlans(user, item->GetEntry(), plans, dungeon, reason, &selectedRoles, true))
+        DungeonMaps::Slice const* slice = nullptr;
+        if (!BuildPartyPlans(user, item->GetEntry(), plans, itemDef, dungeon, slice, reason,
+                             &selectedRoles, true))
         {
             Notify(user, reason);
             return false;
@@ -979,15 +1198,21 @@ namespace
         MapEntry const* mapEntry = sMapStore.LookupEntry(dungeon->MapId);
         if (!mapEntry || !mapEntry->IsDungeon() ||
             !sObjectMgr->GetInstanceTemplate(dungeon->MapId) ||
-            !MapMgr::IsValidMapCoord(dungeon->MapId, dungeon->EntranceX, dungeon->EntranceY,
-                                     dungeon->EntranceZ, dungeon->EntranceO))
+            !MapMgr::IsValidMapCoord(dungeon->MapId, slice->StartX, slice->StartY,
+                                     slice->StartZ, slice->StartO))
         {
             Notify(user, "The configured dungeon entrance is unavailable.");
             return false;
         }
 
+        Difficulty const difficulty = dungeon->Difficulty
+            ? DUNGEON_DIFFICULTY_HEROIC : DUNGEON_DIFFICULTY_NORMAL;
+        Group* group = user->GetGroup();
+        DifficultyGuard difficultyGuard;
+        difficultyGuard.Apply(group, plans, difficulty);
+
         std::vector<BindTarget> targets;
-        auto addBindTarget = [&targets, dungeon](ObjectGuid guid, Player* player) -> bool
+        auto addBindTarget = [&targets, dungeon, difficulty](ObjectGuid guid, Player* player) -> bool
         {
             if (guid.IsEmpty())
                 return true;
@@ -997,7 +1222,7 @@ namespace
                     return true;
 
             InstancePlayerBind* existing = sInstanceSaveMgr->PlayerGetBoundInstance(
-                guid, dungeon->MapId, DUNGEON_DIFFICULTY_NORMAL);
+                guid, dungeon->MapId, difficulty);
             if (existing && existing->perm)
                 return false;
 
@@ -1020,7 +1245,7 @@ namespace
             }
         }
 
-        if (Group* group = user->GetGroup())
+        if (group)
         {
             ObjectGuid const leaderGuid = group->GetLeaderGUID();
             if (!addBindTarget(leaderGuid, ObjectAccessor::FindConnectedPlayer(leaderGuid)))
@@ -1033,7 +1258,7 @@ namespace
 
         uint32 const instanceId = sMapMgr->GenerateInstanceId();
         InstanceSave* save = sInstanceSaveMgr->AddInstanceSave(
-            dungeon->MapId, instanceId, DUNGEON_DIFFICULTY_NORMAL);
+            dungeon->MapId, instanceId, difficulty);
         if (!save)
         {
             Notify(user, "Could not create a fresh dungeon instance.");
@@ -1048,21 +1273,22 @@ namespace
             if (!sInstanceSaveMgr->PlayerBindToInstance(
                     target.Guid, save, false, target.PlayerPtr))
             {
-                RollbackBindings(bound, dungeon->MapId, save);
+                RollbackBindings(bound, dungeon->MapId, save, difficulty);
                 Notify(user, "Could not bind every party member to the dungeon instance.");
                 return false;
             }
             bound.push_back(target);
         }
 
-        RegisterRun(*dungeon, instanceId, plans);
+        RegisterRun(*itemDef, *dungeon, *slice, instanceId, plans, user->GetGUID());
 
         Map* instanceMap = sMapMgr->CreateMap(dungeon->MapId, user);
-        if (!instanceMap || instanceMap->GetInstanceId() != instanceId)
+        if (!instanceMap || instanceMap->GetInstanceId() != instanceId ||
+            instanceMap->GetDifficulty() != difficulty)
         {
             UnregisterRun(dungeon->MapId, instanceId);
-            RollbackBindings(bound, dungeon->MapId, save);
-            Notify(user, "Could not create a fresh instance of " + dungeon->Name + ".");
+            RollbackBindings(bound, dungeon->MapId, save, difficulty);
+            Notify(user, "Could not create a fresh instance of " + slice->Name + ".");
             return false;
         }
 
@@ -1071,8 +1297,8 @@ namespace
             if (sMapMgr->PlayerCannotEnter(dungeon->MapId, plan.Member, false) != Map::CAN_ENTER)
             {
                 UnregisterRun(dungeon->MapId, instanceId);
-                RollbackBindings(bound, dungeon->MapId, save);
-                Notify(user, "A party member cannot enter " + dungeon->Name + " right now.");
+                RollbackBindings(bound, dungeon->MapId, save, difficulty);
+                Notify(user, "A party member cannot enter " + slice->Name + " right now.");
                 return false;
             }
         }
@@ -1088,7 +1314,7 @@ namespace
             {
                 DestroyReturnItems(created);
                 UnregisterRun(dungeon->MapId, instanceId);
-                RollbackBindings(bound, dungeon->MapId, save);
+                RollbackBindings(bound, dungeon->MapId, save, difficulty);
                 Notify(user, "Could not create a return item for every party member; the map was not used.");
                 return false;
             }
@@ -1125,8 +1351,8 @@ namespace
         {
             uint32 const teleportOptions = plan.Member == user ? TELE_TO_SPELL : 0;
             if (plan.Member->TeleportTo(
-                    dungeon->MapId, dungeon->EntranceX, dungeon->EntranceY,
-                    dungeon->EntranceZ, dungeon->EntranceO, teleportOptions))
+                    dungeon->MapId, slice->StartX, slice->StartY,
+                    slice->StartZ, slice->StartO, teleportOptions))
             {
                 ++teleported;
                 continue;
@@ -1135,14 +1361,14 @@ namespace
             LOG_ERROR("module",
                       "mod-dungeon-maps: could not teleport {} to fresh instance {} of map {}",
                       plan.Member->GetName(), instanceId, dungeon->MapId);
-            Notify(plan.Member, "Could not teleport you into " + dungeon->Name + ".");
+            Notify(plan.Member, "Could not teleport you into " + slice->Name + ".");
         }
 
         if (teleported == 0)
         {
             DestroyReturnItems(created);
             UnregisterRun(dungeon->MapId, instanceId);
-            RollbackBindings(bound, dungeon->MapId, save);
+            RollbackBindings(bound, dungeon->MapId, save, difficulty);
             if (!user->AddItem(mapEntryId, 1))
                 LOG_ERROR("module", "mod-dungeon-maps: could not refund dungeon map {} to {}",
                           mapEntryId, user->GetName());
@@ -1151,7 +1377,7 @@ namespace
         }
 
         if (teleported == plans.size())
-            Notify(user, "Dungeon map used; the party has entered " + dungeon->Name + ".");
+            Notify(user, "Dungeon map used; the party has entered " + slice->Name + ".");
         else
             Notify(user, "Dungeon map used, but not every party member could be teleported.");
 
@@ -1162,6 +1388,10 @@ namespace
                       mapEntryId, user->GetName(), created.size(), instanceId, dungeon->MapId);
         }
 
+        // The worldport acknowledgement resolves the destination instance from
+        // the player's/group's current difficulty, so the successful map use
+        // leaves the group set to the map's difficulty.
+        difficultyGuard.Commit();
         return true;
     }
 
@@ -1248,6 +1478,90 @@ namespace
         }
     }
 
+    uint8 PickWeightedQuality(uint8 const weights[4])
+    {
+        uint32 const roll = urand(0, 99);
+        uint32 total = 0;
+        for (uint8 quality = 0; quality < 4; ++quality)
+        {
+            total += weights[quality];
+            if (roll < total)
+                return quality;
+        }
+        return 3;
+    }
+
+    uint32 PickRandomMapItem(Player* player, uint8 quality)
+    {
+        if (!player)
+            return 0;
+
+        uint32 totalWeight = 0;
+        std::vector<std::pair<uint32, uint32>> candidates;
+        for (auto const& entry : _items)
+        {
+            DungeonMaps::Item const& item = entry.second;
+            if (item.Quality != quality || item.UnlockLevel > player->GetLevel())
+                continue;
+
+            auto const dungeonIt = _dungeons.find(item.DungeonKey);
+            auto const sliceIt = _slices.find(item.SliceKey);
+            if (dungeonIt == _dungeons.end() || sliceIt == _slices.end() ||
+                !dungeonIt->second.Enabled || !sliceIt->second.Enabled)
+                continue;
+
+            int const difference = std::abs(
+                static_cast<int>(dungeonIt->second.ReferenceLevel) -
+                static_cast<int>(player->GetLevel()));
+            uint32 const weight = static_cast<uint32>(
+                std::max(1, 30 - std::min(difference, 29)));
+            totalWeight += weight;
+            candidates.emplace_back(entry.first, weight);
+        }
+
+        if (candidates.empty() || totalWeight == 0)
+            return 0;
+
+        uint32 roll = urand(0, totalWeight - 1);
+        for (auto const& candidate : candidates)
+        {
+            if (roll < candidate.second)
+                return candidate.first;
+            roll -= candidate.second;
+        }
+        return 0;
+    }
+
+    void ResetLootGoldState(Loot const* loot)
+    {
+        if (!loot)
+            return;
+        std::lock_guard<std::mutex> lock(_lootGoldMutex);
+        _goldScaledLoot.erase(loot);
+    }
+
+    bool GiveMapItem(Player* player, uint32 itemEntry, std::string const& message)
+    {
+        if (!player || !itemEntry || !sObjectMgr->GetItemTemplate(itemEntry))
+            return false;
+
+        ItemPosCountVec dest;
+        if (player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, itemEntry, 1) != EQUIP_ERR_OK)
+        {
+            Notify(player, "Your bags are full; the dungeon map was not delivered.");
+            return false;
+        }
+
+        Item* item = player->StoreNewItem(dest, itemEntry, true);
+        if (!item)
+            return false;
+
+        player->SendNewItem(item, 1, true, false);
+        if (!message.empty())
+            Notify(player, message);
+        return true;
+    }
+
     class DungeonMapItemScript : public ItemScript
     {
     public:
@@ -1265,7 +1579,7 @@ namespace
 
         bool OnRemove(Player* player, Item* item) override
         {
-            if (player && item && DungeonMaps::FindDungeonByItem(item->GetEntry()))
+            if (player && item && DungeonMaps::FindItem(item->GetEntry()))
                 CancelRoleSelection(player->GetGUID(), "");
             return false;
         }
@@ -1282,9 +1596,47 @@ namespace
             return HandleAddonChat(player, type, language, msg, receiver);
         }
 
-        void OnPlayerCreatureKillCredit(Player* player, Creature* killed) override
+        void OnPlayerBeforeSendLoot(Player* player, ObjectGuid /*lootGuid*/, Loot* loot) override
         {
-            DungeonMaps::OnPlayerCreatureKillCredit(player, killed);
+            DungeonMaps::OnBeforeSendLoot(player, loot);
+        }
+
+        void OnPlayerCreatureKillCredit(Player* /*player*/, Creature* killed) override
+        {
+            DungeonMaps::OnCreatureLootReset(killed);
+        }
+
+        void OnPlayerGiveXP(Player* player, uint32& amount, Unit* victim, uint8 xpSource) override
+        {
+            DungeonMaps::OnPlayerGiveXP(player, amount, victim, xpSource);
+        }
+    };
+
+    class DungeonMapsGlobalScript : public GlobalScript
+    {
+    public:
+        DungeonMapsGlobalScript()
+            : GlobalScript("mod-dungeon-maps-global",
+                           { GLOBALHOOK_ON_AFTER_UPDATE_ENCOUNTER_STATE })
+        {
+        }
+
+        void OnAfterUpdateEncounterState(Map* map, EncounterCreditType type, uint32 creditEntry,
+                                         Unit* /*source*/, Difficulty /*difficulty_fixed*/,
+                                         std::list<DungeonEncounter const*> const* encounters,
+                                         uint32 /*dungeonCompleted*/, bool /*updated*/) override
+        {
+            if (!map || !encounters)
+                return;
+
+            for (DungeonEncounter const* encounter : *encounters)
+            {
+                if (encounter && encounter->creditType == type &&
+                    encounter->creditEntry == creditEntry)
+                {
+                    DungeonMaps::OnEncounterCompleted(map, encounter->dbcEntry->id);
+                }
+            }
         }
     };
 
@@ -1349,7 +1701,7 @@ namespace
                 return;
 
             DungeonMaps::Config const& config = DungeonMaps::GetConfig();
-            bool const isMap = DungeonMaps::FindDungeonByItem(item->GetEntry()) != nullptr;
+            bool const isMap = DungeonMaps::FindItem(item->GetEntry()) != nullptr;
             bool const isReturn = item->GetEntry() == config.ReturnItemEntry;
             if (!isMap && !isReturn)
                 return;
@@ -1464,6 +1816,11 @@ namespace DungeonMaps
         if (!run.Tanks)
             health *= 0.90f;
 
+        float const qualityMultiplier = _config.QualityEffectsEnable
+            ? QualityScalingMultiplier(run.Quality) : 1.0f;
+        health *= qualityMultiplier;
+        damage *= qualityMultiplier;
+
         scale.level = run.EffectiveLevel;
         scale.health = health;
         scale.mana = health;
@@ -1475,12 +1832,13 @@ namespace DungeonMaps
 
     void OnAfterLootTemplateProcess(Loot* loot, LootStore const& store, Player* lootOwner)
     {
-        if (!_config.Enable || !_config.LootScalingEnable || !loot || !lootOwner ||
-            &store != &LootTemplates_Creature || _lootPools.empty())
+        if (!_config.Enable || !loot || !lootOwner || &store != &LootTemplates_Creature)
             return;
 
+        ResetLootGoldState(loot);
+
         Map* map = lootOwner->GetMap();
-        if (!map || !map->IsDungeon())
+        if (!map || map->IsBattlegroundOrArena())
             return;
 
         Creature* creature = ObjectAccessor::GetCreature(*lootOwner, loot->sourceWorldObjectGUID);
@@ -1488,84 +1846,156 @@ namespace DungeonMaps
             return;
 
         DungeonRun run;
-        if (!GetRun(map->GetId(), map->GetInstanceId(), run) || !run.EffectiveLevel)
-            return;
+        bool const hasRun = map->IsDungeon() &&
+            GetRun(map->GetId(), map->GetInstanceId(), run) && run.EffectiveLevel;
+        float const rewardMultiplier = hasRun && _config.QualityEffectsEnable
+            ? QualityRewardMultiplier(run.Quality) : 1.0f;
 
-        uint8 const bracket = LevelBracket(run.EffectiveLevel);
-
-        std::vector<LootItem> kept;
-        kept.reserve(loot->items.size());
-        for (LootItem const& item : loot->items)
+        if (hasRun && _config.LootScalingEnable && !_lootPools.empty())
         {
-            ItemTemplate const* proto = sObjectMgr->GetItemTemplate(item.itemid);
-            if (!proto || (proto->Class != ITEM_CLASS_WEAPON && proto->Class != ITEM_CLASS_ARMOR))
-                kept.push_back(item);
-        }
-        loot->items.swap(kept);
-        for (size_t i = 0; i < loot->items.size(); ++i)
-            loot->items[i].itemIndex = static_cast<uint32>(i);
+            uint8 const bracket = LevelBracket(run.EffectiveLevel);
 
-        loot->unlootedCount = 0;
-        for (LootItem const& item : loot->items)
-        {
-            ItemTemplate const* proto = sObjectMgr->GetItemTemplate(item.itemid);
-            if (!item.needs_quest && item.conditions.empty() && proto &&
-                !proto->HasFlag(ITEM_FLAG_MULTI_DROP))
-                ++loot->unlootedCount;
-        }
-
-        auto addQuality = [&loot, bracket](uint8 quality, uint8 rolls, float chance)
-        {
-            if (frand(0.0f, 100.0f) >= chance)
-                return;
-
-            auto const it = _lootPools.find({bracket, quality});
-            if (it == _lootPools.end() || it->second.empty())
-                return;
-
-            for (uint8 i = 0; i < rolls; ++i)
+            std::vector<LootItem> kept;
+            kept.reserve(loot->items.size());
+            for (LootItem const& item : loot->items)
             {
-                uint32 const itemId = it->second[urand(0, static_cast<uint32>(it->second.size() - 1))];
-                LootStoreItem storeItem(itemId, 0, 100.0f, false, LOOT_MODE_DEFAULT, 0, 1, 1);
-                loot->AddItem(storeItem);
+                ItemTemplate const* proto = sObjectMgr->GetItemTemplate(item.itemid);
+                if (!proto || (proto->Class != ITEM_CLASS_WEAPON && proto->Class != ITEM_CLASS_ARMOR))
+                    kept.push_back(item);
             }
-        };
+            loot->items.swap(kept);
+            for (size_t i = 0; i < loot->items.size(); ++i)
+                loot->items[i].itemIndex = static_cast<uint32>(i);
 
-        switch (creature->GetCreatureTemplate()->rank)
+            loot->unlootedCount = 0;
+            for (LootItem const& item : loot->items)
+            {
+                ItemTemplate const* proto = sObjectMgr->GetItemTemplate(item.itemid);
+                if (!item.needs_quest && item.conditions.empty() && proto &&
+                    !proto->HasFlag(ITEM_FLAG_MULTI_DROP))
+                    ++loot->unlootedCount;
+            }
+
+            auto addQuality = [&loot, bracket, rewardMultiplier](
+                                  uint8 quality, uint8 rolls, float chance)
+            {
+                float const adjustedChance = std::clamp(chance * rewardMultiplier, 0.0f, 100.0f);
+                if (frand(0.0f, 100.0f) >= adjustedChance)
+                    return;
+
+                auto const it = _lootPools.find({bracket, quality});
+                if (it == _lootPools.end() || it->second.empty())
+                    return;
+
+                uint8 scaledRolls = rolls;
+                if (rewardMultiplier > 1.0f &&
+                    frand(0.0f, 100.0f) < (rewardMultiplier - 1.0f) * 100.0f)
+                    ++scaledRolls;
+
+                for (uint8 i = 0; i < scaledRolls; ++i)
+                {
+                    uint32 const itemId = it->second[urand(0, static_cast<uint32>(it->second.size() - 1))];
+                    LootStoreItem storeItem(itemId, 0, 100.0f, false, LOOT_MODE_DEFAULT, 0, 1, 1);
+                    loot->AddItem(storeItem);
+                }
+            };
+
+            switch (creature->GetCreatureTemplate()->rank)
+            {
+                case CREATURE_ELITE_ELITE:
+                    addQuality(1, 1, 60.0f);
+                    addQuality(0, 1, 25.0f);
+                    break;
+                case CREATURE_ELITE_RAREELITE:
+                    addQuality(2, 1, 75.0f);
+                    addQuality(1, 1, 75.0f);
+                    break;
+                case CREATURE_ELITE_RARE:
+                    addQuality(2, 1, 50.0f);
+                    addQuality(1, 1, 50.0f);
+                    break;
+                case CREATURE_ELITE_WORLDBOSS:
+                    addQuality(3, 1, 35.0f);
+                    addQuality(2, 1, 100.0f);
+                    addQuality(1, 1, 100.0f);
+                    break;
+                default:
+                    addQuality(0, 1, 35.0f);
+                    break;
+            }
+        }
+
+        if (_config.MapDropEnable && !creature->IsCritter() && !creature->IsPet() &&
+            !creature->IsTotem() && !creature->IsGuardian())
         {
-            case CREATURE_ELITE_ELITE:
-                addQuality(1, 1, 60.0f);
-                addQuality(0, 1, 25.0f);
-                break;
-            case CREATURE_ELITE_RAREELITE:
-                addQuality(2, 1, 75.0f);
-                addQuality(1, 1, 75.0f);
-                break;
-            case CREATURE_ELITE_RARE:
-                addQuality(2, 1, 50.0f);
-                addQuality(1, 1, 50.0f);
-                break;
-            case CREATURE_ELITE_WORLDBOSS:
-                addQuality(3, 1, 35.0f);
-                addQuality(2, 1, 100.0f);
-                addQuality(1, 1, 100.0f);
-                break;
-            default:
-                addQuality(0, 1, 35.0f);
-                break;
+            CreatureTemplate const* cinfo = creature->GetCreatureTemplate();
+            if (!cinfo)
+                return;
+
+            bool const boss = creature->IsDungeonBoss() || creature->isWorldBoss() ||
+                              cinfo->rank == CREATURE_ELITE_WORLDBOSS;
+            bool const elite = !boss && (cinfo->rank == CREATURE_ELITE_ELITE ||
+                                         cinfo->rank == CREATURE_ELITE_RAREELITE ||
+                                         cinfo->rank == CREATURE_ELITE_RARE);
+            float const chance = boss ? _config.MapDropBossChance
+                : elite ? _config.MapDropEliteChance : _config.MapDropNormalChance;
+            if (chance > 0.0f && frand(0.0f, 100.0f) < chance)
+            {
+                static constexpr uint8 normalWeights[4] = {80, 15, 4, 1};
+                static constexpr uint8 eliteWeights[4] = {60, 25, 12, 3};
+                static constexpr uint8 bossWeights[4] = {40, 30, 20, 10};
+                uint8 const* weights = boss ? bossWeights : (elite ? eliteWeights : normalWeights);
+                uint8 const quality = PickWeightedQuality(weights);
+                if (uint32 const itemEntry = PickRandomMapItem(lootOwner, quality))
+                {
+                    LootStoreItem storeItem(itemEntry, 0, 100.0f, false, LOOT_MODE_DEFAULT, 0, 1, 1);
+                    loot->AddItem(storeItem);
+                }
+            }
         }
     }
 
-    void OnPlayerCreatureKillCredit(Player* player, Creature* killed)
+    void OnBeforeSendLoot(Player* player, Loot* loot)
     {
-        if (!_config.Enable || !_config.BossSatchelEnable || !player || !killed)
+        if (!_config.Enable || !_config.QualityEffectsEnable || !player || !loot || loot->gold == 0)
             return;
 
-        Map* map = killed->GetMap();
+        Map* map = player->GetMap();
         if (!map || !map->IsDungeon())
             return;
 
-        uint32 const bossEntry = killed->GetEntry();
+        DungeonRun run;
+        if (!GetRun(map->GetId(), map->GetInstanceId(), run) ||
+            !run.PartyGuids.count(player->GetGUID().GetCounter()))
+            return;
+
+        float const multiplier = QualityRewardMultiplier(run.Quality);
+        if (multiplier <= 1.0f)
+            return;
+
+        {
+            std::lock_guard<std::mutex> lock(_lootGoldMutex);
+            if (!_goldScaledLoot.insert(loot).second)
+                return;
+        }
+
+        double const scaled = static_cast<double>(loot->gold) * multiplier;
+        loot->gold = scaled >= static_cast<double>(std::numeric_limits<uint32>::max())
+            ? std::numeric_limits<uint32>::max()
+            : static_cast<uint32>(scaled + 0.5);
+    }
+
+    void OnCreatureLootReset(Creature* creature)
+    {
+        if (creature)
+            ResetLootGoldState(&creature->loot);
+    }
+
+    void OnEncounterCompleted(Map* map, uint32 encounterId)
+    {
+        if (!_config.Enable || !map || !map->IsDungeon() || !encounterId)
+            return;
+
         DungeonRun run;
         bool justCompleted = false;
         {
@@ -1573,14 +2003,12 @@ namespace DungeonMaps
             auto it = _runs.find({map->GetId(), map->GetInstanceId()});
             if (it == _runs.end())
                 return;
-            if (!it->second.PartyGuids.count(player->GetGUID().GetCounter()))
+            if (!it->second.RequiredEncounters.count(encounterId))
                 return;
-            if (!it->second.RequiredBosses.count(bossEntry))
-                return;
-            if (!it->second.DefeatedBosses.insert(bossEntry).second)
+            if (!it->second.DefeatedEncounters.insert(encounterId).second)
                 return;
             if (!it->second.Completed &&
-                it->second.DefeatedBosses.size() >= it->second.RequiredBosses.size())
+                it->second.DefeatedEncounters.size() >= it->second.RequiredEncounters.size())
             {
                 it->second.Completed = true;
                 justCompleted = true;
@@ -1588,45 +2016,110 @@ namespace DungeonMaps
             run = it->second;
         }
 
-        CreatureTemplate const* creatureTemplate = sObjectMgr->GetCreatureTemplate(bossEntry);
-        std::string const bossName = creatureTemplate ? creatureTemplate->Name : "Boss";
-        uint32 const satchelEntry = SatchelItemForLevel(run.EffectiveLevel);
-        if (!sObjectMgr->GetItemTemplate(satchelEntry))
+        DungeonEncounterEntry const* encounter = sDungeonEncounterStore.LookupEntry(encounterId);
+        std::string const bossName = encounter && encounter->encounterName[0]
+            ? encounter->encounterName[0] : "Encounter";
+
+        if (_config.BossSatchelEnable)
         {
-            LOG_ERROR("module", "mod-dungeon-maps: satchel item {} does not exist", satchelEntry);
+            uint32 const satchelEntry = SatchelItemForLevel(run.EffectiveLevel);
+            if (!sObjectMgr->GetItemTemplate(satchelEntry))
+            {
+                LOG_ERROR("module", "mod-dungeon-maps: satchel item {} does not exist", satchelEntry);
+            }
+            else
+            {
+                std::string const progress = std::to_string(run.DefeatedEncounters.size()) + "/" +
+                                             std::to_string(run.RequiredEncounters.size());
+                for (MapReference const& ref : map->GetPlayers())
+                {
+                    Player* member = ref.GetSource();
+                    if (!member || !member->IsInWorld() ||
+                        member->GetInstanceId() != run.InstanceId ||
+                        !run.PartyGuids.count(member->GetGUID().GetCounter()))
+                        continue;
+
+                    ItemPosCountVec dest;
+                    if (member->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, satchelEntry, 1) != EQUIP_ERR_OK)
+                    {
+                        Notify(member, "Your bags are full; the boss satchel was not delivered.");
+                        continue;
+                    }
+
+                    if (::Item* satchel = member->StoreNewItem(dest, satchelEntry, true))
+                    {
+                        member->SendNewItem(satchel, 1, true, false);
+                        Notify(member, bossName + " defeated (" + progress + "). You receive a Fine Satchel.");
+                    }
+                }
+            }
+        }
+
+        if (!justCompleted)
+            return;
+
+        Dungeon const* dungeon = FindDungeon(run.Key);
+        Slice const* slice = FindSlice(run.SliceKey);
+        std::string const name = slice ? slice->Name : (dungeon ? dungeon->Name : run.Key);
+        NotifyRunPlayers(map, run, "Dungeon map complete: " + name + ".");
+
+        if (!_config.CompletionRewardEnable)
+            return;
+
+        Player* owner = ObjectAccessor::FindConnectedPlayer(run.OwnerGuid);
+        if (!owner || !owner->IsInWorld() || owner->GetInstanceId() != run.InstanceId)
+        {
+            LOG_DEBUG("module", "mod-dungeon-maps: completion reward skipped; owner of run {} is not in instance {}",
+                      run.Key, run.InstanceId);
             return;
         }
 
-        std::string const progress = std::to_string(run.DefeatedBosses.size()) + "/" +
-                                     std::to_string(run.RequiredBosses.size());
-        for (MapReference const& ref : map->GetPlayers())
+        static constexpr uint8 completionWeights[4][4] =
         {
-            Player* member = ref.GetSource();
-            if (!member || !member->IsInWorld() ||
-                member->GetInstanceId() != run.InstanceId ||
-                !run.PartyGuids.count(member->GetGUID().GetCounter()))
-                continue;
+            {0, 75, 20, 5},
+            {0, 60, 30, 10},
+            {0, 40, 42, 18},
+            {0, 20, 45, 35}
+        };
+        uint8 quality = PickWeightedQuality(completionWeights[std::min<uint8>(run.Quality, 3)]);
+        if (quality == 0)
+            quality = 1;
 
-            ItemPosCountVec dest;
-            if (member->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, satchelEntry, 1) != EQUIP_ERR_OK)
-            {
-                Notify(member, "Your bags are full; the boss satchel was not delivered.");
-                continue;
-            }
-
-            if (Item* satchel = member->StoreNewItem(dest, satchelEntry, true))
-            {
-                member->SendNewItem(satchel, 1, true, false);
-                Notify(member, bossName + " defeated (" + progress + "). You receive a Fine Satchel.");
-            }
-        }
-
-        if (justCompleted)
+        if (uint32 const rewardEntry = PickRandomMapItem(owner, quality))
         {
-            Dungeon const* dungeon = FindDungeon(run.Key);
-            NotifyRunPlayers(map, run, "Dungeon map complete: " +
-                                         (dungeon ? dungeon->Name : run.Key) + ".");
+            ItemTemplate const* proto = sObjectMgr->GetItemTemplate(rewardEntry);
+            std::string const rewardName = proto ? proto->Name1 : "a dungeon map";
+            GiveMapItem(owner, rewardEntry, "Completion reward: " + rewardName + ".");
         }
+    }
+
+    void OnPlayerGiveXP(Player* player, uint32& amount, Unit* victim, uint8 xpSource)
+    {
+        if (!_config.Enable || !_config.QualityEffectsEnable || !player || !victim ||
+            xpSource != XPSOURCE_KILL)
+            return;
+
+        Creature* creature = victim->ToCreature();
+        if (!creature || !creature->IsHostileToPlayers())
+            return;
+
+        Map* map = victim->GetMap();
+        if (!map || !map->IsDungeon())
+            return;
+
+        DungeonRun run;
+        if (!GetRun(map->GetId(), map->GetInstanceId(), run) ||
+            !run.PartyGuids.count(player->GetGUID().GetCounter()))
+            return;
+
+        float const multiplier = QualityRewardMultiplier(run.Quality);
+        if (multiplier <= 1.0f)
+            return;
+
+        double const scaled = static_cast<double>(amount) * multiplier;
+        amount = scaled >= static_cast<double>(std::numeric_limits<uint32>::max())
+            ? std::numeric_limits<uint32>::max()
+            : static_cast<uint32>(scaled + 0.5);
     }
 }
 
@@ -1636,6 +2129,7 @@ void AddDungeonMapsScripts()
     new DungeonMapItemScript();
     new DungeonReturnItemScript();
     new DungeonMapsPlayerScript();
+    new DungeonMapsGlobalScript();
     new DungeonMapsSpellCancelScript();
     new DungeonMapsMapScript();
     new DungeonMapsCreatureScript();

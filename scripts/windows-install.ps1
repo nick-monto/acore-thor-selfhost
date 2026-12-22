@@ -333,6 +333,12 @@ $DungeonMapsConfDefaults = @(
     'DungeonMaps.ScalingEnable=1'
     'DungeonMaps.LootScalingEnable=1'
     'DungeonMaps.BossSatchelEnable=1'
+    'DungeonMaps.QualityEffectsEnable=1'
+    'DungeonMaps.MapDropEnable=1'
+    'DungeonMaps.MapDropNormalChance=0.5'
+    'DungeonMaps.MapDropEliteChance=2.0'
+    'DungeonMaps.MapDropBossChance=10.0'
+    'DungeonMaps.CompletionRewardEnable=1'
     'DungeonMaps.Debug=0'
 )
 
@@ -1377,10 +1383,17 @@ function Test-DungeonMapsValueOk {
         [string]$Key,
         [string]$Value
     )
+    if ($Key -in @('DungeonMaps.MapDropNormalChance', 'DungeonMaps.MapDropEliteChance', 'DungeonMaps.MapDropBossChance')) {
+        $d = 0.0
+        if (-not [double]::TryParse($Value, [System.Globalization.NumberStyles]::Float, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$d)) {
+            return $false
+        }
+        return ($d -ge 0 -and $d -le 100)
+    }
     if ($Value -notmatch '^[0-9]+$') { return $false }
     $n = [int64]$Value
     switch -CaseSensitive ($Key) {
-        { $_ -in @('DungeonMaps.Enable', 'DungeonMaps.Debug', 'DungeonMaps.ScalingEnable', 'DungeonMaps.LootScalingEnable', 'DungeonMaps.BossSatchelEnable') } {
+        { $_ -in @('DungeonMaps.Enable', 'DungeonMaps.Debug', 'DungeonMaps.ScalingEnable', 'DungeonMaps.LootScalingEnable', 'DungeonMaps.BossSatchelEnable', 'DungeonMaps.QualityEffectsEnable', 'DungeonMaps.MapDropEnable', 'DungeonMaps.CompletionRewardEnable') } {
             return ($n -eq 0 -or $n -eq 1)
         }
         'DungeonMaps.ReturnItemEntry' {

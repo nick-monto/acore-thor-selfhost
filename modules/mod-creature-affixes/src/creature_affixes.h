@@ -29,10 +29,12 @@
 
 #include <atomic>
 #include <cstdint>
+#include <map>
 #include <mutex>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "AllCreatureScript.h"
@@ -156,6 +158,11 @@ namespace CreatureAffixes
         bool OnItemRoll(Player const* player, LootStoreItem const* item, float& chance, Loot& loot,
                         LootStore const& store);
 
+        // Dungeon-map quality pressure: multiply the prefix/affix roll chance
+        // for creatures spawned in one map instance. 1.0 removes the override.
+        void SetInstanceRollMultiplier(uint32 mapId, uint32 instanceId, float multiplier);
+        void ClearInstanceRollMultiplier(uint32 mapId, uint32 instanceId);
+
         // GM test surface: force a state on the selected creature. Keys are the
         // Modifier::key values or "none"; size is "tiny", "giant" or "none".
         bool Force(Creature* creature, std::string const& prefixKey, std::string const& affixKey,
@@ -179,8 +186,8 @@ namespace CreatureAffixes
 
         bool Eligible(Creature const* creature) const;
         bool Outdoor(Creature const* creature) const;
-        bool RollPrefix(State& state) const;
-        bool RollAffix(State& state) const;
+        bool RollPrefix(State& state, float chanceMultiplier) const;
+        bool RollAffix(State& state, float chanceMultiplier) const;
         void RollSize(State& state) const;
         void Apply(Creature* creature, State& state);
         void ApplyName(Creature* creature, State& state);
@@ -201,6 +208,7 @@ namespace CreatureAffixes
         Settings _settings;
         std::vector<Modifier> _modifiers;
         mutable std::mutex _mutex;
+        std::map<std::pair<uint32, uint32>, float> _instanceRollMultipliers;
         std::unordered_map<uint64, State> _states;
         std::unordered_set<uint64> _pendingUpdates;
         std::atomic<uint32> _pendingCount{0};

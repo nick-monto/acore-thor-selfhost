@@ -162,7 +162,7 @@ def default_runeword_sql() -> Path:
         "run scripts/runewords/gen_runewords.py first, or pass --runeword-sql"
     )
 
-ITEM_ROW = re.compile(r"^\s*\((\d+), (\d+), (\d+), '(?:[^'\\]|\\.)*', (\d+), (\d+),")
+ITEM_ROW = re.compile(r"^\s*\((\d+), (\d+), (\d+), '(?:[^'\\]|\\.|'')*', (\d+), (\d+),")
 
 
 def sql_item_rows(path: Path, label: str) -> list[tuple[int, int, int, int]]:
@@ -207,7 +207,7 @@ def rune_id_range(path: Path | None = None) -> range:
 # Dungeon-map records
 # ---------------------------------------------------------------------------
 #
-# The two custom item rows live in mod-dungeon-maps's world SQL. The module
+# The custom item rows live in mod-dungeon-maps's world SQL. The module
 # directory is copied into the core/artifact as modules/mod-dungeon-maps and
 # fetched beside the item-dbc tools on the device, so the search covers both
 # the repository/device layout and the artifact's src/modules layout.

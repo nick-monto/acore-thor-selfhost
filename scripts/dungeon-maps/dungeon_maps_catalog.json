@@ -1,0 +1,5184 @@
+{
+  "schema": 1,
+  "source": "LFGDungeons.dbc + DungeonEncounter.dbc + pinned world dumps",
+  "dungeons": [
+    {
+      "dungeon_key": "ahn_kahet_the_old_kingdom",
+      "lfg_dungeon_id": 218,
+      "layout_key": "ahn_kahet_the_old_kingdom",
+      "name": "Ahn'kahet: The Old Kingdom",
+      "base_name": "Ahn'kahet: The Old Kingdom",
+      "map_id": 619,
+      "difficulty": 0,
+      "unlock_level": 71,
+      "reference_level": 75,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "ahn_kahet_the_old_kingdom_heroic",
+      "lfg_dungeon_id": 219,
+      "layout_key": "ahn_kahet_the_old_kingdom",
+      "name": "Ahn'kahet: The Old Kingdom (Heroic)",
+      "base_name": "Ahn'kahet: The Old Kingdom",
+      "map_id": 619,
+      "difficulty": 1,
+      "unlock_level": 80,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "auchenai_crypts",
+      "lfg_dungeon_id": 149,
+      "layout_key": "auchenai_crypts",
+      "name": "Auchenai Crypts",
+      "base_name": "Auchenai Crypts",
+      "map_id": 558,
+      "difficulty": 0,
+      "unlock_level": 63,
+      "reference_level": 68,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "auchenai_crypts_heroic",
+      "lfg_dungeon_id": 178,
+      "layout_key": "auchenai_crypts",
+      "name": "Auchenai Crypts (Heroic)",
+      "base_name": "Auchenai Crypts",
+      "map_id": 558,
+      "difficulty": 1,
+      "unlock_level": 70,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "azjol_nerub",
+      "lfg_dungeon_id": 204,
+      "layout_key": "azjol_nerub",
+      "name": "Azjol-Nerub",
+      "base_name": "Azjol-Nerub",
+      "map_id": 601,
+      "difficulty": 0,
+      "unlock_level": 70,
+      "reference_level": 74,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "azjol_nerub_heroic",
+      "lfg_dungeon_id": 241,
+      "layout_key": "azjol_nerub",
+      "name": "Azjol-Nerub (Heroic)",
+      "base_name": "Azjol-Nerub",
+      "map_id": 601,
+      "difficulty": 1,
+      "unlock_level": 80,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "blackfathom_deeps",
+      "lfg_dungeon_id": 10,
+      "layout_key": "blackfathom_deeps",
+      "name": "Blackfathom Deeps",
+      "base_name": "Blackfathom Deeps",
+      "map_id": 48,
+      "difficulty": 0,
+      "unlock_level": 19,
+      "reference_level": 23,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "blackrock_depths_prison",
+      "lfg_dungeon_id": 30,
+      "layout_key": "blackrock_depths_prison",
+      "name": "Blackrock Depths - Prison",
+      "base_name": "Blackrock Depths - Prison",
+      "map_id": 230,
+      "difficulty": 0,
+      "unlock_level": 47,
+      "reference_level": 51,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "blackrock_depths_upper_city",
+      "lfg_dungeon_id": 276,
+      "layout_key": "blackrock_depths_upper_city",
+      "name": "Blackrock Depths - Upper City",
+      "base_name": "Blackrock Depths - Upper City",
+      "map_id": 230,
+      "difficulty": 0,
+      "unlock_level": 51,
+      "reference_level": 55,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "blood_furnace",
+      "lfg_dungeon_id": 137,
+      "layout_key": "blood_furnace",
+      "name": "Blood Furnace",
+      "base_name": "Blood Furnace",
+      "map_id": 542,
+      "difficulty": 0,
+      "unlock_level": 59,
+      "reference_level": 64,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "blood_furnace_heroic",
+      "lfg_dungeon_id": 187,
+      "layout_key": "blood_furnace",
+      "name": "Blood Furnace (Heroic)",
+      "base_name": "Blood Furnace",
+      "map_id": 542,
+      "difficulty": 1,
+      "unlock_level": 70,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "deadmines",
+      "lfg_dungeon_id": 6,
+      "layout_key": "deadmines",
+      "name": "Deadmines",
+      "base_name": "Deadmines",
+      "map_id": 36,
+      "difficulty": 0,
+      "unlock_level": 15,
+      "reference_level": 19,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "dire_maul_east",
+      "lfg_dungeon_id": 34,
+      "layout_key": "dire_maul_east",
+      "name": "Dire Maul - East",
+      "base_name": "Dire Maul - East",
+      "map_id": 429,
+      "difficulty": 0,
+      "unlock_level": 53,
+      "reference_level": 57,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "dire_maul_north",
+      "lfg_dungeon_id": 38,
+      "layout_key": "dire_maul_north",
+      "name": "Dire Maul - North",
+      "base_name": "Dire Maul - North",
+      "map_id": 429,
+      "difficulty": 0,
+      "unlock_level": 55,
+      "reference_level": 60,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "dire_maul_west",
+      "lfg_dungeon_id": 36,
+      "layout_key": "dire_maul_west",
+      "name": "Dire Maul - West",
+      "base_name": "Dire Maul - West",
+      "map_id": 429,
+      "difficulty": 0,
+      "unlock_level": 55,
+      "reference_level": 58,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "drak_tharon_keep",
+      "lfg_dungeon_id": 214,
+      "layout_key": "drak_tharon_keep",
+      "name": "Drak'Tharon Keep",
+      "base_name": "Drak'Tharon Keep",
+      "map_id": 600,
+      "difficulty": 0,
+      "unlock_level": 72,
+      "reference_level": 75,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "drak_tharon_keep_heroic",
+      "lfg_dungeon_id": 215,
+      "layout_key": "drak_tharon_keep",
+      "name": "Drak'Tharon Keep (Heroic)",
+      "base_name": "Drak'Tharon Keep",
+      "map_id": 600,
+      "difficulty": 1,
+      "unlock_level": 80,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "gnomeregan",
+      "lfg_dungeon_id": 14,
+      "layout_key": "gnomeregan",
+      "name": "Gnomeregan",
+      "base_name": "Gnomeregan",
+      "map_id": 90,
+      "difficulty": 0,
+      "unlock_level": 23,
+      "reference_level": 27,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "gundrak",
+      "lfg_dungeon_id": 216,
+      "layout_key": "gundrak",
+      "name": "Gundrak",
+      "base_name": "Gundrak",
+      "map_id": 604,
+      "difficulty": 0,
+      "unlock_level": 74,
+      "reference_level": 78,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "gundrak_heroic",
+      "lfg_dungeon_id": 217,
+      "layout_key": "gundrak",
+      "name": "Gundrak (Heroic)",
+      "base_name": "Gundrak",
+      "map_id": 604,
+      "difficulty": 1,
+      "unlock_level": 80,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "halls_of_lightning",
+      "lfg_dungeon_id": 207,
+      "layout_key": "halls_of_lightning",
+      "name": "Halls of Lightning",
+      "base_name": "Halls of Lightning",
+      "map_id": 602,
+      "difficulty": 0,
+      "unlock_level": 77,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "halls_of_lightning_heroic",
+      "lfg_dungeon_id": 212,
+      "layout_key": "halls_of_lightning",
+      "name": "Halls of Lightning (Heroic)",
+      "base_name": "Halls of Lightning",
+      "map_id": 602,
+      "difficulty": 1,
+      "unlock_level": 80,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "halls_of_reflection",
+      "lfg_dungeon_id": 255,
+      "layout_key": "halls_of_reflection",
+      "name": "Halls of Reflection",
+      "base_name": "Halls of Reflection",
+      "map_id": 668,
+      "difficulty": 0,
+      "unlock_level": 80,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "halls_of_reflection_heroic",
+      "lfg_dungeon_id": 256,
+      "layout_key": "halls_of_reflection",
+      "name": "Halls of Reflection (Heroic)",
+      "base_name": "Halls of Reflection",
+      "map_id": 668,
+      "difficulty": 1,
+      "unlock_level": 80,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "halls_of_stone",
+      "lfg_dungeon_id": 208,
+      "layout_key": "halls_of_stone",
+      "name": "Halls of Stone",
+      "base_name": "Halls of Stone",
+      "map_id": 599,
+      "difficulty": 0,
+      "unlock_level": 75,
+      "reference_level": 78,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "halls_of_stone_heroic",
+      "lfg_dungeon_id": 213,
+      "layout_key": "halls_of_stone",
+      "name": "Halls of Stone (Heroic)",
+      "base_name": "Halls of Stone",
+      "map_id": 599,
+      "difficulty": 1,
+      "unlock_level": 80,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "hellfire_ramparts",
+      "lfg_dungeon_id": 136,
+      "layout_key": "hellfire_ramparts",
+      "name": "Hellfire Ramparts",
+      "base_name": "Hellfire Ramparts",
+      "map_id": 543,
+      "difficulty": 0,
+      "unlock_level": 57,
+      "reference_level": 63,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "hellfire_ramparts_heroic",
+      "lfg_dungeon_id": 188,
+      "layout_key": "hellfire_ramparts",
+      "name": "Hellfire Ramparts (Heroic)",
+      "base_name": "Hellfire Ramparts",
+      "map_id": 543,
+      "difficulty": 1,
+      "unlock_level": 70,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "lower_blackrock_spire",
+      "lfg_dungeon_id": 32,
+      "layout_key": "lower_blackrock_spire",
+      "name": "Lower Blackrock Spire",
+      "base_name": "Lower Blackrock Spire",
+      "map_id": 229,
+      "difficulty": 0,
+      "unlock_level": 55,
+      "reference_level": 58,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "magisters_terrace",
+      "lfg_dungeon_id": 198,
+      "layout_key": "magisters_terrace",
+      "name": "Magisters' Terrace",
+      "base_name": "Magisters' Terrace",
+      "map_id": 585,
+      "difficulty": 0,
+      "unlock_level": 68,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "magisters_terrace_heroic",
+      "lfg_dungeon_id": 201,
+      "layout_key": "magisters_terrace",
+      "name": "Magisters' Terrace (Heroic)",
+      "base_name": "Magisters' Terrace",
+      "map_id": 585,
+      "difficulty": 1,
+      "unlock_level": 70,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "mana_tombs",
+      "lfg_dungeon_id": 148,
+      "layout_key": "mana_tombs",
+      "name": "Mana-Tombs",
+      "base_name": "Mana-Tombs",
+      "map_id": 557,
+      "difficulty": 0,
+      "unlock_level": 62,
+      "reference_level": 67,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "mana_tombs_heroic",
+      "lfg_dungeon_id": 179,
+      "layout_key": "mana_tombs",
+      "name": "Mana-Tombs (Heroic)",
+      "base_name": "Mana-Tombs",
+      "map_id": 557,
+      "difficulty": 1,
+      "unlock_level": 70,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "maraudon_orange_crystals",
+      "lfg_dungeon_id": 26,
+      "layout_key": "maraudon_orange_crystals",
+      "name": "Maraudon - Orange Crystals",
+      "base_name": "Maraudon - Orange Crystals",
+      "map_id": 349,
+      "difficulty": 0,
+      "unlock_level": 41,
+      "reference_level": 45,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "maraudon_pristine_waters",
+      "lfg_dungeon_id": 273,
+      "layout_key": "maraudon_pristine_waters",
+      "name": "Maraudon - Pristine Waters",
+      "base_name": "Maraudon - Pristine Waters",
+      "map_id": 349,
+      "difficulty": 0,
+      "unlock_level": 43,
+      "reference_level": 47,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "maraudon_purple_crystals",
+      "lfg_dungeon_id": 272,
+      "layout_key": "maraudon_purple_crystals",
+      "name": "Maraudon - Purple Crystals",
+      "base_name": "Maraudon - Purple Crystals",
+      "map_id": 349,
+      "difficulty": 0,
+      "unlock_level": 39,
+      "reference_level": 43,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "pit_of_saron",
+      "lfg_dungeon_id": 253,
+      "layout_key": "pit_of_saron",
+      "name": "Pit of Saron",
+      "base_name": "Pit of Saron",
+      "map_id": 658,
+      "difficulty": 0,
+      "unlock_level": 80,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "pit_of_saron_heroic",
+      "lfg_dungeon_id": 254,
+      "layout_key": "pit_of_saron",
+      "name": "Pit of Saron (Heroic)",
+      "base_name": "Pit of Saron",
+      "map_id": 658,
+      "difficulty": 1,
+      "unlock_level": 80,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "ragefire_chasm",
+      "lfg_dungeon_id": 4,
+      "layout_key": "ragefire_chasm",
+      "name": "Ragefire Chasm",
+      "base_name": "Ragefire Chasm",
+      "map_id": 389,
+      "difficulty": 0,
+      "unlock_level": 15,
+      "reference_level": 16,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "razorfen_downs",
+      "lfg_dungeon_id": 20,
+      "layout_key": "razorfen_downs",
+      "name": "Razorfen Downs",
+      "base_name": "Razorfen Downs",
+      "map_id": 129,
+      "difficulty": 0,
+      "unlock_level": 32,
+      "reference_level": 36,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "razorfen_kraul",
+      "lfg_dungeon_id": 16,
+      "layout_key": "razorfen_kraul",
+      "name": "Razorfen Kraul",
+      "base_name": "Razorfen Kraul",
+      "map_id": 47,
+      "difficulty": 0,
+      "unlock_level": 22,
+      "reference_level": 26,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "scarlet_monastery_armory",
+      "lfg_dungeon_id": 163,
+      "layout_key": "scarlet_monastery_armory",
+      "name": "Scarlet Monastery - Armory",
+      "base_name": "Scarlet Monastery - Armory",
+      "map_id": 189,
+      "difficulty": 0,
+      "unlock_level": 32,
+      "reference_level": 36,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "scarlet_monastery_cathedral",
+      "lfg_dungeon_id": 164,
+      "layout_key": "scarlet_monastery_cathedral",
+      "name": "Scarlet Monastery - Cathedral",
+      "base_name": "Scarlet Monastery - Cathedral",
+      "map_id": 189,
+      "difficulty": 0,
+      "unlock_level": 35,
+      "reference_level": 39,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "scarlet_monastery_graveyard",
+      "lfg_dungeon_id": 18,
+      "layout_key": "scarlet_monastery_graveyard",
+      "name": "Scarlet Monastery - Graveyard",
+      "base_name": "Scarlet Monastery - Graveyard",
+      "map_id": 189,
+      "difficulty": 0,
+      "unlock_level": 27,
+      "reference_level": 31,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "scarlet_monastery_library",
+      "lfg_dungeon_id": 165,
+      "layout_key": "scarlet_monastery_library",
+      "name": "Scarlet Monastery - Library",
+      "base_name": "Scarlet Monastery - Library",
+      "map_id": 189,
+      "difficulty": 0,
+      "unlock_level": 30,
+      "reference_level": 34,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "scholomance",
+      "lfg_dungeon_id": 2,
+      "layout_key": "scholomance",
+      "name": "Scholomance",
+      "base_name": "Scholomance",
+      "map_id": 289,
+      "difficulty": 0,
+      "unlock_level": 55,
+      "reference_level": 60,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "sethekk_halls",
+      "lfg_dungeon_id": 150,
+      "layout_key": "sethekk_halls",
+      "name": "Sethekk Halls",
+      "base_name": "Sethekk Halls",
+      "map_id": 556,
+      "difficulty": 0,
+      "unlock_level": 65,
+      "reference_level": 69,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "sethekk_halls_heroic",
+      "lfg_dungeon_id": 180,
+      "layout_key": "sethekk_halls",
+      "name": "Sethekk Halls (Heroic)",
+      "base_name": "Sethekk Halls",
+      "map_id": 556,
+      "difficulty": 1,
+      "unlock_level": 70,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "shadow_labyrinth",
+      "lfg_dungeon_id": 151,
+      "layout_key": "shadow_labyrinth",
+      "name": "Shadow Labyrinth",
+      "base_name": "Shadow Labyrinth",
+      "map_id": 555,
+      "difficulty": 0,
+      "unlock_level": 67,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "shadow_labyrinth_heroic",
+      "lfg_dungeon_id": 181,
+      "layout_key": "shadow_labyrinth",
+      "name": "Shadow Labyrinth (Heroic)",
+      "base_name": "Shadow Labyrinth",
+      "map_id": 555,
+      "difficulty": 1,
+      "unlock_level": 70,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "shadowfang_keep",
+      "lfg_dungeon_id": 8,
+      "layout_key": "shadowfang_keep",
+      "name": "Shadowfang Keep",
+      "base_name": "Shadowfang Keep",
+      "map_id": 33,
+      "difficulty": 0,
+      "unlock_level": 16,
+      "reference_level": 20,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "shattered_halls",
+      "lfg_dungeon_id": 138,
+      "layout_key": "shattered_halls",
+      "name": "Shattered Halls",
+      "base_name": "Shattered Halls",
+      "map_id": 540,
+      "difficulty": 0,
+      "unlock_level": 67,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "shattered_halls_heroic",
+      "lfg_dungeon_id": 189,
+      "layout_key": "shattered_halls",
+      "name": "Shattered Halls (Heroic)",
+      "base_name": "Shattered Halls",
+      "map_id": 540,
+      "difficulty": 1,
+      "unlock_level": 70,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "slave_pens",
+      "lfg_dungeon_id": 140,
+      "layout_key": "slave_pens",
+      "name": "Slave Pens",
+      "base_name": "Slave Pens",
+      "map_id": 547,
+      "difficulty": 0,
+      "unlock_level": 60,
+      "reference_level": 65,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "slave_pens_heroic",
+      "lfg_dungeon_id": 184,
+      "layout_key": "slave_pens",
+      "name": "Slave Pens (Heroic)",
+      "base_name": "Slave Pens",
+      "map_id": 547,
+      "difficulty": 1,
+      "unlock_level": 70,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "stormwind_stockade",
+      "lfg_dungeon_id": 12,
+      "layout_key": "stormwind_stockade",
+      "name": "Stormwind Stockade",
+      "base_name": "Stormwind Stockade",
+      "map_id": 34,
+      "difficulty": 0,
+      "unlock_level": 20,
+      "reference_level": 24,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "stratholme_main_gate",
+      "lfg_dungeon_id": 40,
+      "layout_key": "stratholme_main_gate",
+      "name": "Stratholme - Main Gate",
+      "base_name": "Stratholme - Main Gate",
+      "map_id": 329,
+      "difficulty": 0,
+      "unlock_level": 55,
+      "reference_level": 60,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "stratholme_service_entrance",
+      "lfg_dungeon_id": 274,
+      "layout_key": "stratholme_service_entrance",
+      "name": "Stratholme - Service Entrance",
+      "base_name": "Stratholme - Service Entrance",
+      "map_id": 329,
+      "difficulty": 0,
+      "unlock_level": 55,
+      "reference_level": 60,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "sunken_temple",
+      "lfg_dungeon_id": 28,
+      "layout_key": "sunken_temple",
+      "name": "Sunken Temple",
+      "base_name": "Sunken Temple",
+      "map_id": 109,
+      "difficulty": 0,
+      "unlock_level": 45,
+      "reference_level": 49,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "the_arcatraz",
+      "lfg_dungeon_id": 174,
+      "layout_key": "the_arcatraz",
+      "name": "The Arcatraz",
+      "base_name": "The Arcatraz",
+      "map_id": 552,
+      "difficulty": 0,
+      "unlock_level": 68,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "the_arcatraz_heroic",
+      "lfg_dungeon_id": 190,
+      "layout_key": "the_arcatraz",
+      "name": "The Arcatraz (Heroic)",
+      "base_name": "The Arcatraz",
+      "map_id": 552,
+      "difficulty": 1,
+      "unlock_level": 70,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "the_black_morass",
+      "lfg_dungeon_id": 171,
+      "layout_key": "the_black_morass",
+      "name": "The Black Morass",
+      "base_name": "The Black Morass",
+      "map_id": 269,
+      "difficulty": 0,
+      "unlock_level": 68,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "the_black_morass_heroic",
+      "lfg_dungeon_id": 182,
+      "layout_key": "the_black_morass",
+      "name": "The Black Morass (Heroic)",
+      "base_name": "The Black Morass",
+      "map_id": 269,
+      "difficulty": 1,
+      "unlock_level": 70,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "the_botanica",
+      "lfg_dungeon_id": 173,
+      "layout_key": "the_botanica",
+      "name": "The Botanica",
+      "base_name": "The Botanica",
+      "map_id": 553,
+      "difficulty": 0,
+      "unlock_level": 67,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "the_botanica_heroic",
+      "lfg_dungeon_id": 191,
+      "layout_key": "the_botanica",
+      "name": "The Botanica (Heroic)",
+      "base_name": "The Botanica",
+      "map_id": 553,
+      "difficulty": 1,
+      "unlock_level": 70,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "the_culling_of_stratholme",
+      "lfg_dungeon_id": 209,
+      "layout_key": "the_culling_of_stratholme",
+      "name": "The Culling of Stratholme",
+      "base_name": "The Culling of Stratholme",
+      "map_id": 595,
+      "difficulty": 0,
+      "unlock_level": 77,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "the_culling_of_stratholme_heroic",
+      "lfg_dungeon_id": 210,
+      "layout_key": "the_culling_of_stratholme",
+      "name": "The Culling of Stratholme (Heroic)",
+      "base_name": "The Culling of Stratholme",
+      "map_id": 595,
+      "difficulty": 1,
+      "unlock_level": 80,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "the_escape_from_durnholde",
+      "lfg_dungeon_id": 170,
+      "layout_key": "the_escape_from_durnholde",
+      "name": "The Escape From Durnholde",
+      "base_name": "The Escape From Durnholde",
+      "map_id": 560,
+      "difficulty": 0,
+      "unlock_level": 64,
+      "reference_level": 69,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "the_escape_from_durnholde_heroic",
+      "lfg_dungeon_id": 183,
+      "layout_key": "the_escape_from_durnholde",
+      "name": "The Escape From Durnholde (Heroic)",
+      "base_name": "The Escape From Durnholde",
+      "map_id": 560,
+      "difficulty": 1,
+      "unlock_level": 70,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "the_forge_of_souls",
+      "lfg_dungeon_id": 251,
+      "layout_key": "the_forge_of_souls",
+      "name": "The Forge of Souls",
+      "base_name": "The Forge of Souls",
+      "map_id": 632,
+      "difficulty": 0,
+      "unlock_level": 80,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "the_forge_of_souls_heroic",
+      "lfg_dungeon_id": 252,
+      "layout_key": "the_forge_of_souls",
+      "name": "The Forge of Souls (Heroic)",
+      "base_name": "The Forge of Souls",
+      "map_id": 632,
+      "difficulty": 1,
+      "unlock_level": 80,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "the_mechanar",
+      "lfg_dungeon_id": 172,
+      "layout_key": "the_mechanar",
+      "name": "The Mechanar",
+      "base_name": "The Mechanar",
+      "map_id": 554,
+      "difficulty": 0,
+      "unlock_level": 67,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "the_mechanar_heroic",
+      "lfg_dungeon_id": 192,
+      "layout_key": "the_mechanar",
+      "name": "The Mechanar (Heroic)",
+      "base_name": "The Mechanar",
+      "map_id": 554,
+      "difficulty": 1,
+      "unlock_level": 70,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "the_nexus",
+      "lfg_dungeon_id": 225,
+      "layout_key": "the_nexus",
+      "name": "The Nexus",
+      "base_name": "The Nexus",
+      "map_id": 576,
+      "difficulty": 0,
+      "unlock_level": 69,
+      "reference_level": 73,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "the_nexus_heroic",
+      "lfg_dungeon_id": 226,
+      "layout_key": "the_nexus",
+      "name": "The Nexus (Heroic)",
+      "base_name": "The Nexus",
+      "map_id": 576,
+      "difficulty": 1,
+      "unlock_level": 80,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "the_oculus",
+      "lfg_dungeon_id": 206,
+      "layout_key": "the_oculus",
+      "name": "The Oculus",
+      "base_name": "The Oculus",
+      "map_id": 578,
+      "difficulty": 0,
+      "unlock_level": 77,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "the_oculus_heroic",
+      "lfg_dungeon_id": 211,
+      "layout_key": "the_oculus",
+      "name": "The Oculus (Heroic)",
+      "base_name": "The Oculus",
+      "map_id": 578,
+      "difficulty": 1,
+      "unlock_level": 80,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "the_steamvault",
+      "lfg_dungeon_id": 147,
+      "layout_key": "the_steamvault",
+      "name": "The Steamvault",
+      "base_name": "The Steamvault",
+      "map_id": 545,
+      "difficulty": 0,
+      "unlock_level": 67,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "the_steamvault_heroic",
+      "lfg_dungeon_id": 185,
+      "layout_key": "the_steamvault",
+      "name": "The Steamvault (Heroic)",
+      "base_name": "The Steamvault",
+      "map_id": 545,
+      "difficulty": 1,
+      "unlock_level": 70,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "trial_of_the_champion",
+      "lfg_dungeon_id": 245,
+      "layout_key": "trial_of_the_champion",
+      "name": "Trial of the Champion",
+      "base_name": "Trial of the Champion",
+      "map_id": 650,
+      "difficulty": 0,
+      "unlock_level": 80,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "trial_of_the_champion_heroic",
+      "lfg_dungeon_id": 249,
+      "layout_key": "trial_of_the_champion",
+      "name": "Trial of the Champion (Heroic)",
+      "base_name": "Trial of the Champion",
+      "map_id": 650,
+      "difficulty": 1,
+      "unlock_level": 80,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "uldaman",
+      "lfg_dungeon_id": 22,
+      "layout_key": "uldaman",
+      "name": "Uldaman",
+      "base_name": "Uldaman",
+      "map_id": 70,
+      "difficulty": 0,
+      "unlock_level": 35,
+      "reference_level": 39,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "underbog",
+      "lfg_dungeon_id": 146,
+      "layout_key": "underbog",
+      "name": "Underbog",
+      "base_name": "Underbog",
+      "map_id": 546,
+      "difficulty": 0,
+      "unlock_level": 61,
+      "reference_level": 66,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "underbog_heroic",
+      "lfg_dungeon_id": 186,
+      "layout_key": "underbog",
+      "name": "Underbog (Heroic)",
+      "base_name": "Underbog",
+      "map_id": 546,
+      "difficulty": 1,
+      "unlock_level": 70,
+      "reference_level": 70,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "utgarde_keep",
+      "lfg_dungeon_id": 202,
+      "layout_key": "utgarde_keep",
+      "name": "Utgarde Keep",
+      "base_name": "Utgarde Keep",
+      "map_id": 574,
+      "difficulty": 0,
+      "unlock_level": 68,
+      "reference_level": 72,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "utgarde_keep_heroic",
+      "lfg_dungeon_id": 242,
+      "layout_key": "utgarde_keep",
+      "name": "Utgarde Keep (Heroic)",
+      "base_name": "Utgarde Keep",
+      "map_id": 574,
+      "difficulty": 1,
+      "unlock_level": 80,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "utgarde_pinnacle",
+      "lfg_dungeon_id": 203,
+      "layout_key": "utgarde_pinnacle",
+      "name": "Utgarde Pinnacle",
+      "base_name": "Utgarde Pinnacle",
+      "map_id": 575,
+      "difficulty": 0,
+      "unlock_level": 77,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "utgarde_pinnacle_heroic",
+      "lfg_dungeon_id": 205,
+      "layout_key": "utgarde_pinnacle",
+      "name": "Utgarde Pinnacle (Heroic)",
+      "base_name": "Utgarde Pinnacle",
+      "map_id": 575,
+      "difficulty": 1,
+      "unlock_level": 80,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "violet_hold",
+      "lfg_dungeon_id": 220,
+      "layout_key": "violet_hold",
+      "name": "Violet Hold",
+      "base_name": "Violet Hold",
+      "map_id": 608,
+      "difficulty": 0,
+      "unlock_level": 73,
+      "reference_level": 76,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "violet_hold_heroic",
+      "lfg_dungeon_id": 221,
+      "layout_key": "violet_hold",
+      "name": "Violet Hold (Heroic)",
+      "base_name": "Violet Hold",
+      "map_id": 608,
+      "difficulty": 1,
+      "unlock_level": 80,
+      "reference_level": 80,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "wailing_caverns",
+      "lfg_dungeon_id": 1,
+      "layout_key": "wailing_caverns",
+      "name": "Wailing Caverns",
+      "base_name": "Wailing Caverns",
+      "map_id": 43,
+      "difficulty": 0,
+      "unlock_level": 15,
+      "reference_level": 19,
+      "enabled": 1
+    },
+    {
+      "dungeon_key": "zul_farrak",
+      "lfg_dungeon_id": 24,
+      "layout_key": "zul_farrak",
+      "name": "Zul'Farrak",
+      "base_name": "Zul'Farrak",
+      "map_id": 209,
+      "difficulty": 0,
+      "unlock_level": 41,
+      "reference_level": 45,
+      "enabled": 1
+    }
+  ],
+  "layouts": [
+    {
+      "layout_key": "ahn_kahet_the_old_kingdom",
+      "name": "Ahn'kahet: The Old Kingdom",
+      "map_id": 619,
+      "normal_lfg_id": 218,
+      "heroic_lfg_id": 219,
+      "slices": [
+        {
+          "slice_key": "ahn_kahet_the_old_kingdom_s1",
+          "name": "Part 1",
+          "display_name": "Ahn'kahet: The Old Kingdom - Part 1",
+          "unlock_level": 71,
+          "start": [
+            333.351,
+            -1109.94,
+            69.772,
+            0.553
+          ],
+          "start_source": "areatrigger:5215",
+          "bosses": [
+            {
+              "encounter_id": 212,
+              "heroic_encounter_id": 259,
+              "boss_entry": 29309,
+              "boss_name": "Elder Nadox",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 213,
+              "heroic_encounter_id": 260,
+              "boss_entry": 29308,
+              "boss_name": "Prince Taldaram",
+              "boss_order": 2
+            }
+          ]
+        },
+        {
+          "slice_key": "ahn_kahet_the_old_kingdom_s2",
+          "name": "Part 2",
+          "display_name": "Ahn'kahet: The Old Kingdom - Part 2",
+          "unlock_level": 74,
+          "start": [
+            382.7385307737754,
+            -714.6419363086749,
+            -0.624178,
+            2.4089284080082662
+          ],
+          "start_source": "near:Jedoga Shadowseeker",
+          "bosses": [
+            {
+              "encounter_id": 214,
+              "heroic_encounter_id": 261,
+              "boss_entry": 29310,
+              "boss_name": "Jedoga Shadowseeker",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 215,
+              "heroic_encounter_id": 263,
+              "boss_entry": 29311,
+              "boss_name": "Herald Volazj",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": [
+        {
+          "encounter_id": 262,
+          "boss_name": "Amanitar",
+          "boss_entry": 30258
+        }
+      ]
+    },
+    {
+      "layout_key": "auchenai_crypts",
+      "name": "Auchenai Crypts",
+      "map_id": 558,
+      "normal_lfg_id": 149,
+      "heroic_lfg_id": 178,
+      "slices": [
+        {
+          "slice_key": "auchenai_crypts_s1",
+          "name": "Auchenai Crypts",
+          "display_name": "Auchenai Crypts",
+          "unlock_level": 63,
+          "start": [
+            -21.8975,
+            0.16,
+            -0.1206,
+            0.0353412
+          ],
+          "start_source": "areatrigger:4404",
+          "bosses": [
+            {
+              "encounter_id": 201,
+              "heroic_encounter_id": 246,
+              "boss_entry": 18371,
+              "boss_name": "Shirrak the Dead Watcher",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 202,
+              "heroic_encounter_id": 247,
+              "boss_entry": 18373,
+              "boss_name": "Exarch Maladaar",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "azjol_nerub",
+      "name": "Azjol-Nerub",
+      "map_id": 601,
+      "normal_lfg_id": 204,
+      "heroic_lfg_id": 241,
+      "slices": [
+        {
+          "slice_key": "azjol_nerub_s1",
+          "name": "Azjol-Nerub",
+          "display_name": "Azjol-Nerub",
+          "unlock_level": 70,
+          "start": [
+            413.314,
+            795.968,
+            831.351,
+            5.5
+          ],
+          "start_source": "areatrigger:5117",
+          "bosses": [
+            {
+              "encounter_id": 216,
+              "heroic_encounter_id": 264,
+              "boss_entry": 28684,
+              "boss_name": "Krik'thir the Gatewatcher",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 217,
+              "heroic_encounter_id": 265,
+              "boss_entry": 28921,
+              "boss_name": "Hadronox",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 218,
+              "heroic_encounter_id": 266,
+              "boss_entry": 29120,
+              "boss_name": "Anub'arak",
+              "boss_order": 3
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "blackfathom_deeps",
+      "name": "Blackfathom Deeps",
+      "map_id": 48,
+      "normal_lfg_id": 10,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "blackfathom_deeps_s1",
+          "name": "Part 1",
+          "display_name": "Blackfathom Deeps - Part 1",
+          "unlock_level": 19,
+          "start": [
+            -151.89,
+            106.96,
+            -39.87,
+            4.53
+          ],
+          "start_source": "areatrigger:257",
+          "bosses": [
+            {
+              "encounter_id": 219,
+              "heroic_encounter_id": 0,
+              "boss_entry": 4887,
+              "boss_name": "Ghamoo-ra",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 220,
+              "heroic_encounter_id": 0,
+              "boss_entry": 4831,
+              "boss_name": "Lady Sarevess",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 221,
+              "heroic_encounter_id": 0,
+              "boss_entry": 6243,
+              "boss_name": "Gelihast",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "blackfathom_deeps_s2",
+          "name": "Part 2",
+          "display_name": "Blackfathom Deeps - Part 2",
+          "unlock_level": 21,
+          "start": [
+            -608.7555427304699,
+            -7.025229780844883,
+            -22.777,
+            -2.901810796850877
+          ],
+          "start_source": "near:Lorgus Jett",
+          "bosses": [
+            {
+              "encounter_id": 222,
+              "heroic_encounter_id": 0,
+              "boss_entry": 12902,
+              "boss_name": "Lorgus Jett",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 224,
+              "heroic_encounter_id": 0,
+              "boss_entry": 4830,
+              "boss_name": "Old Serra'kis",
+              "boss_order": 2
+            }
+          ]
+        },
+        {
+          "slice_key": "blackfathom_deeps_s3",
+          "name": "Part 3",
+          "display_name": "Blackfathom Deeps - Part 3",
+          "unlock_level": 23,
+          "start": [
+            -795.99,
+            -156.208,
+            -43.0987,
+            3.1139313804520157
+          ],
+          "start_source": "near:Twilight Lord Kelris",
+          "bosses": [
+            {
+              "encounter_id": 225,
+              "heroic_encounter_id": 0,
+              "boss_entry": 4832,
+              "boss_name": "Twilight Lord Kelris",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 226,
+              "heroic_encounter_id": 0,
+              "boss_entry": 4829,
+              "boss_name": "Aku'mai",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "blackrock_depths_prison",
+      "name": "Blackrock Depths - Prison",
+      "map_id": 230,
+      "normal_lfg_id": 30,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "blackrock_depths_prison_s1",
+          "name": "Blackrock Depths - Prison",
+          "display_name": "Blackrock Depths - Prison",
+          "unlock_level": 47,
+          "start": [
+            458.32,
+            26.52,
+            -70.67,
+            4.95
+          ],
+          "start_source": "lfg_dungeon_template",
+          "bosses": [
+            {
+              "encounter_id": 227,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9018,
+              "boss_name": "High Interrogator Gerstahn",
+              "boss_order": 1
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "blackrock_depths_upper_city",
+      "name": "Blackrock Depths - Upper City",
+      "map_id": 230,
+      "normal_lfg_id": 276,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "blackrock_depths_upper_city_s1",
+          "name": "Detention/Ring A",
+          "display_name": "Blackrock Depths - Upper City - Detention/Ring A",
+          "unlock_level": 51,
+          "start": [
+            458.32,
+            26.52,
+            -70.67,
+            4.95
+          ],
+          "start_source": "lfg_dungeon_template",
+          "bosses": [
+            {
+              "encounter_id": 228,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9025,
+              "boss_name": "Lord Roccor",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 229,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9319,
+              "boss_name": "Houndmaster Grebmar",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 230,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10096,
+              "boss_name": "Ring of Law",
+              "boss_order": 3
+            },
+            {
+              "encounter_id": 231,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9024,
+              "boss_name": "Pyromancer Loregrain",
+              "boss_order": 4
+            }
+          ]
+        },
+        {
+          "slice_key": "blackrock_depths_upper_city_s2",
+          "name": "Detention/Ring B",
+          "display_name": "Blackrock Depths - Upper City - Detention/Ring B",
+          "unlock_level": 53,
+          "start": [
+            879.5742660425238,
+            -266.1668148553281,
+            -71.9002,
+            -0.06355600363427405
+          ],
+          "start_source": "near:Lord Incendius",
+          "bosses": [
+            {
+              "encounter_id": 232,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9017,
+              "boss_name": "Lord Incendius",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 233,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9041,
+              "boss_name": "Warder Stilgiss",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 234,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9056,
+              "boss_name": "Fineous Darkvire",
+              "boss_order": 3
+            },
+            {
+              "encounter_id": 235,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9016,
+              "boss_name": "Bael'Gar",
+              "boss_order": 4
+            }
+          ]
+        },
+        {
+          "slice_key": "blackrock_depths_upper_city_s3",
+          "name": "Halls A",
+          "display_name": "Blackrock Depths - Upper City - Halls A",
+          "unlock_level": 55,
+          "start": [
+            656.4955786651773,
+            34.75817697237515,
+            -59.976,
+            -1.8684267322123043
+          ],
+          "start_source": "near:General Angerforge",
+          "bosses": [
+            {
+              "encounter_id": 236,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9033,
+              "boss_name": "General Angerforge",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 237,
+              "heroic_encounter_id": 0,
+              "boss_entry": 8983,
+              "boss_name": "Golem Lord Argelmach",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 238,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9537,
+              "boss_name": "Hurley Blackbreath",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "blackrock_depths_upper_city_s4",
+          "name": "Halls B",
+          "display_name": "Blackrock Depths - Upper City - Halls B",
+          "unlock_level": 57,
+          "start": [
+            871.039,
+            -209.651,
+            -43.6204,
+            -1.704967114441761
+          ],
+          "start_source": "near:Phalanx",
+          "bosses": [
+            {
+              "encounter_id": 239,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9502,
+              "boss_name": "Phalanx",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 240,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9543,
+              "boss_name": "Ribbly Screwspigot",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 241,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9499,
+              "boss_name": "Plugger Spazzring",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "blackrock_depths_upper_city_s5",
+          "name": "Upper City",
+          "display_name": "Blackrock Depths - Upper City - Upper City",
+          "unlock_level": 59,
+          "start": [
+            997.246590324543,
+            -232.7190045659203,
+            -61.3038,
+            -0.4666050110306885
+          ],
+          "start_source": "near:Ambassador Flamelash",
+          "bosses": [
+            {
+              "encounter_id": 242,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9156,
+              "boss_name": "Ambassador Flamelash",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 243,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9035,
+              "boss_name": "The Seven",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 244,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9938,
+              "boss_name": "Magmus",
+              "boss_order": 3
+            },
+            {
+              "encounter_id": 245,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9019,
+              "boss_name": "Emperor Dagran Thaurissan",
+              "boss_order": 4
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "blood_furnace",
+      "name": "Blood Furnace",
+      "map_id": 542,
+      "normal_lfg_id": 137,
+      "heroic_lfg_id": 187,
+      "slices": [
+        {
+          "slice_key": "blood_furnace_s1",
+          "name": "Blood Furnace",
+          "display_name": "Blood Furnace",
+          "unlock_level": 59,
+          "start": [
+            -3.9967,
+            14.6363,
+            -44.8009,
+            4.88748
+          ],
+          "start_source": "areatrigger:4152",
+          "bosses": [
+            {
+              "encounter_id": 401,
+              "heroic_encounter_id": 402,
+              "boss_entry": 17381,
+              "boss_name": "The Maker",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 403,
+              "heroic_encounter_id": 404,
+              "boss_entry": 17380,
+              "boss_name": "Broggok",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 405,
+              "heroic_encounter_id": 406,
+              "boss_entry": 17377,
+              "boss_name": "Keli'dan the Breaker",
+              "boss_order": 3
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "deadmines",
+      "name": "Deadmines",
+      "map_id": 36,
+      "normal_lfg_id": 6,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "deadmines_s1",
+          "name": "Approach",
+          "display_name": "Deadmines - Approach",
+          "unlock_level": 15,
+          "start": [
+            -16.4,
+            -383.07,
+            61.78,
+            1.86
+          ],
+          "start_source": "areatrigger:78",
+          "bosses": [
+            {
+              "encounter_id": 161,
+              "heroic_encounter_id": 0,
+              "boss_entry": 644,
+              "boss_name": "Rhahk'zor",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 162,
+              "heroic_encounter_id": 0,
+              "boss_entry": 643,
+              "boss_name": "Sneed",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 163,
+              "heroic_encounter_id": 0,
+              "boss_entry": 1763,
+              "boss_name": "Gilnid",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "deadmines_s2",
+          "name": "Depths",
+          "display_name": "Deadmines - Depths",
+          "unlock_level": 18,
+          "start": [
+            -41.5834,
+            -788.566,
+            18.7949,
+            -0.4354604179106383
+          ],
+          "start_source": "near:Mr. Smite",
+          "bosses": [
+            {
+              "encounter_id": 164,
+              "heroic_encounter_id": 0,
+              "boss_entry": 646,
+              "boss_name": "Mr. Smite",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 166,
+              "heroic_encounter_id": 0,
+              "boss_entry": 647,
+              "boss_name": "Captain Greenskin",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 167,
+              "heroic_encounter_id": 0,
+              "boss_entry": 639,
+              "boss_name": "Edwin VanCleef",
+              "boss_order": 3
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "dire_maul_east",
+      "name": "Dire Maul - East",
+      "map_id": 429,
+      "normal_lfg_id": 34,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "dire_maul_east_s1",
+          "name": "Part 1",
+          "display_name": "Dire Maul - East - Part 1",
+          "unlock_level": 53,
+          "start": [
+            44.4499,
+            -154.822,
+            -2.71201,
+            0.0
+          ],
+          "start_source": "lfg_dungeon_template",
+          "bosses": [
+            {
+              "encounter_id": 343,
+              "heroic_encounter_id": 0,
+              "boss_entry": 11490,
+              "boss_name": "Zevrim Thornhoof",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 344,
+              "heroic_encounter_id": 0,
+              "boss_entry": 13280,
+              "boss_name": "Hydrospawn",
+              "boss_order": 2
+            }
+          ]
+        },
+        {
+          "slice_key": "dire_maul_east_s2",
+          "name": "Part 2",
+          "display_name": "Dire Maul - East - Part 2",
+          "unlock_level": 56,
+          "start": [
+            7.56612,
+            -440.69,
+            -37.8779,
+            -3.10810984185562
+          ],
+          "start_source": "near:Lethtendris",
+          "bosses": [
+            {
+              "encounter_id": 345,
+              "heroic_encounter_id": 0,
+              "boss_entry": 14327,
+              "boss_name": "Lethtendris",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 346,
+              "heroic_encounter_id": 0,
+              "boss_entry": 11492,
+              "boss_name": "Alzzin the Wildshaper",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "dire_maul_north",
+      "name": "Dire Maul - North",
+      "map_id": 429,
+      "normal_lfg_id": 38,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "dire_maul_north_s1",
+          "name": "Part 1",
+          "display_name": "Dire Maul - North - Part 1",
+          "unlock_level": 55,
+          "start": [
+            255.249,
+            -16.0561,
+            -2.58737,
+            4.7
+          ],
+          "start_source": "lfg_dungeon_template",
+          "bosses": [
+            {
+              "encounter_id": 362,
+              "heroic_encounter_id": 0,
+              "boss_entry": 14326,
+              "boss_name": "Guard Mol'dar",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 363,
+              "heroic_encounter_id": 0,
+              "boss_entry": 14322,
+              "boss_name": "Stomper Kreeg",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 364,
+              "heroic_encounter_id": 0,
+              "boss_entry": 14321,
+              "boss_name": "Guard Fengus",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "dire_maul_north_s2",
+          "name": "Part 2",
+          "display_name": "Dire Maul - North - Part 2",
+          "unlock_level": 57,
+          "start": [
+            542.3294453252229,
+            522.2712421263402,
+            -25.3185,
+            0.9581437522522207
+          ],
+          "start_source": "near:Guard Slip'kik",
+          "bosses": [
+            {
+              "encounter_id": 365,
+              "heroic_encounter_id": 0,
+              "boss_entry": 14323,
+              "boss_name": "Guard Slip'kik",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 366,
+              "heroic_encounter_id": 0,
+              "boss_entry": 14325,
+              "boss_name": "Captain Kromcrush",
+              "boss_order": 2
+            }
+          ]
+        },
+        {
+          "slice_key": "dire_maul_north_s3",
+          "name": "Part 3",
+          "display_name": "Dire Maul - North - Part 3",
+          "unlock_level": 59,
+          "start": [
+            828.074,
+            480.751,
+            37.318,
+            0.9781101005791883
+          ],
+          "start_source": "near:Cho'Rush the Observer",
+          "bosses": [
+            {
+              "encounter_id": 367,
+              "heroic_encounter_id": 0,
+              "boss_entry": 14324,
+              "boss_name": "Cho'Rush the Observer",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 368,
+              "heroic_encounter_id": 0,
+              "boss_entry": 11501,
+              "boss_name": "King Gordok",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "dire_maul_west",
+      "name": "Dire Maul - West",
+      "map_id": 429,
+      "normal_lfg_id": 36,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "dire_maul_west_s1",
+          "name": "Part 1",
+          "display_name": "Dire Maul - West - Part 1",
+          "unlock_level": 55,
+          "start": [
+            -62.9658,
+            159.867,
+            -3.46206,
+            3.14788
+          ],
+          "start_source": "lfg_dungeon_template",
+          "bosses": [
+            {
+              "encounter_id": 347,
+              "heroic_encounter_id": 0,
+              "boss_entry": 11488,
+              "boss_name": "Illyanna Ravenoak",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 348,
+              "heroic_encounter_id": 0,
+              "boss_entry": 11487,
+              "boss_name": "Magister Kalendris",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 349,
+              "heroic_encounter_id": 0,
+              "boss_entry": 11496,
+              "boss_name": "Immol'thar",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "dire_maul_west_s2",
+          "name": "Part 2",
+          "display_name": "Dire Maul - West - Part 2",
+          "unlock_level": 58,
+          "start": [
+            10.3501,
+            504.603,
+            -3.48293,
+            -1.4311308264762932
+          ],
+          "start_source": "near:Tendris Warpwood",
+          "bosses": [
+            {
+              "encounter_id": 350,
+              "heroic_encounter_id": 0,
+              "boss_entry": 11489,
+              "boss_name": "Tendris Warpwood",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 361,
+              "heroic_encounter_id": 0,
+              "boss_entry": 11486,
+              "boss_name": "Prince Tortheldrin",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "drak_tharon_keep",
+      "name": "Drak'Tharon Keep",
+      "map_id": 600,
+      "normal_lfg_id": 214,
+      "heroic_lfg_id": 215,
+      "slices": [
+        {
+          "slice_key": "drak_tharon_keep_s1",
+          "name": "Part 1",
+          "display_name": "Drak'Tharon Keep - Part 1",
+          "unlock_level": 72,
+          "start": [
+            -517.343,
+            -487.976,
+            11.01,
+            4.831
+          ],
+          "start_source": "areatrigger:4998",
+          "bosses": [
+            {
+              "encounter_id": 369,
+              "heroic_encounter_id": 370,
+              "boss_entry": 26630,
+              "boss_name": "Trollgore",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 371,
+              "heroic_encounter_id": 372,
+              "boss_entry": 26631,
+              "boss_name": "Novos the Summoner",
+              "boss_order": 2
+            }
+          ]
+        },
+        {
+          "slice_key": "drak_tharon_keep_s2",
+          "name": "Part 2",
+          "display_name": "Drak'Tharon Keep - Part 2",
+          "unlock_level": 75,
+          "start": [
+            -527.679,
+            -693.915,
+            30.3297,
+            -2.9655340173554463
+          ],
+          "start_source": "near:King Dred",
+          "bosses": [
+            {
+              "encounter_id": 373,
+              "heroic_encounter_id": 374,
+              "boss_entry": 27483,
+              "boss_name": "King Dred",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 375,
+              "heroic_encounter_id": 376,
+              "boss_entry": 26632,
+              "boss_name": "The Prophet Tharon'ja",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "gnomeregan",
+      "name": "Gnomeregan",
+      "map_id": 90,
+      "normal_lfg_id": 14,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "gnomeregan_s1",
+          "name": "Part 1",
+          "display_name": "Gnomeregan - Part 1",
+          "unlock_level": 23,
+          "start": [
+            -332.22,
+            -2.28,
+            -150.86,
+            2.77
+          ],
+          "start_source": "lfg_dungeon_template",
+          "bosses": [
+            {
+              "encounter_id": 378,
+              "heroic_encounter_id": 0,
+              "boss_entry": 7079,
+              "boss_name": "Viscous Fallout",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 379,
+              "heroic_encounter_id": 0,
+              "boss_entry": 7361,
+              "boss_name": "Grubbis",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 380,
+              "heroic_encounter_id": 0,
+              "boss_entry": 6235,
+              "boss_name": "Electrocutioner 6000",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "gnomeregan_s2",
+          "name": "Part 2",
+          "display_name": "Gnomeregan - Part 2",
+          "unlock_level": 26,
+          "start": [
+            -876.962,
+            365.196,
+            -316.433,
+            -2.78553407931505
+          ],
+          "start_source": "near:Crowd Pummeler 9-60",
+          "bosses": [
+            {
+              "encounter_id": 381,
+              "heroic_encounter_id": 0,
+              "boss_entry": 6229,
+              "boss_name": "Crowd Pummeler 9-60",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 382,
+              "heroic_encounter_id": 0,
+              "boss_entry": 7800,
+              "boss_name": "Mekgineer Thermaplugg",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "gundrak",
+      "name": "Gundrak",
+      "map_id": 604,
+      "normal_lfg_id": 216,
+      "heroic_lfg_id": 217,
+      "slices": [
+        {
+          "slice_key": "gundrak_s1",
+          "name": "Part 1",
+          "display_name": "Gundrak - Part 1",
+          "unlock_level": 74,
+          "start": [
+            1891.84,
+            832.169,
+            176.669,
+            2.109
+          ],
+          "start_source": "areatrigger:5205",
+          "bosses": [
+            {
+              "encounter_id": 383,
+              "heroic_encounter_id": 384,
+              "boss_entry": 29304,
+              "boss_name": "Slad'ran",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 385,
+              "heroic_encounter_id": 386,
+              "boss_entry": 29573,
+              "boss_name": "Drakkari Colossus",
+              "boss_order": 2
+            }
+          ]
+        },
+        {
+          "slice_key": "gundrak_s2",
+          "name": "Part 2",
+          "display_name": "Gundrak - Part 2",
+          "unlock_level": 77,
+          "start": [
+            1772.7467080278313,
+            795.53973481471,
+            129.3,
+            1.590562473007882
+          ],
+          "start_source": "near:Moorabi",
+          "bosses": [
+            {
+              "encounter_id": 387,
+              "heroic_encounter_id": 388,
+              "boss_entry": 29305,
+              "boss_name": "Moorabi",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 390,
+              "heroic_encounter_id": 391,
+              "boss_entry": 29306,
+              "boss_name": "Gal'darah",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": [
+        {
+          "encounter_id": 389,
+          "boss_name": "Eck the Ferocious",
+          "boss_entry": 29932
+        }
+      ]
+    },
+    {
+      "layout_key": "halls_of_lightning",
+      "name": "Halls of Lightning",
+      "map_id": 602,
+      "normal_lfg_id": 207,
+      "heroic_lfg_id": 212,
+      "slices": [
+        {
+          "slice_key": "halls_of_lightning_s1",
+          "name": "Part 1",
+          "display_name": "Halls of Lightning - Part 1",
+          "unlock_level": 77,
+          "start": [
+            1331.47,
+            259.619,
+            53.398,
+            4.772
+          ],
+          "start_source": "areatrigger:5093",
+          "bosses": [
+            {
+              "encounter_id": 555,
+              "heroic_encounter_id": 556,
+              "boss_entry": 28586,
+              "boss_name": "General Bjarngrim",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 557,
+              "heroic_encounter_id": 558,
+              "boss_entry": 28587,
+              "boss_name": "Volkhan",
+              "boss_order": 2
+            }
+          ]
+        },
+        {
+          "slice_key": "halls_of_lightning_s2",
+          "name": "Part 2",
+          "display_name": "Halls of Lightning - Part 2",
+          "unlock_level": 80,
+          "start": [
+            1110.75,
+            -256.804,
+            56.9893,
+            -2.9692917877099965
+          ],
+          "start_source": "near:Ionar",
+          "bosses": [
+            {
+              "encounter_id": 559,
+              "heroic_encounter_id": 560,
+              "boss_entry": 28546,
+              "boss_name": "Ionar",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 561,
+              "heroic_encounter_id": 562,
+              "boss_entry": 28923,
+              "boss_name": "Loken",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "halls_of_reflection",
+      "name": "Halls of Reflection",
+      "map_id": 668,
+      "normal_lfg_id": 255,
+      "heroic_lfg_id": 256,
+      "slices": [
+        {
+          "slice_key": "halls_of_reflection_s1",
+          "name": "Halls of Reflection",
+          "display_name": "Halls of Reflection",
+          "unlock_level": 80,
+          "start": [
+            5239.01,
+            1932.64,
+            707.695,
+            0.800565
+          ],
+          "start_source": "areatrigger:5636",
+          "bosses": [
+            {
+              "encounter_id": 839,
+              "heroic_encounter_id": 840,
+              "boss_entry": 38113,
+              "boss_name": "Marwyn",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 841,
+              "heroic_encounter_id": 842,
+              "boss_entry": 38112,
+              "boss_name": "Falric",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 843,
+              "heroic_encounter_id": 844,
+              "boss_entry": 0,
+              "boss_name": "Escaped from Arthas",
+              "boss_order": 3
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "halls_of_stone",
+      "name": "Halls of Stone",
+      "map_id": 599,
+      "normal_lfg_id": 208,
+      "heroic_lfg_id": 213,
+      "slices": [
+        {
+          "slice_key": "halls_of_stone_s1",
+          "name": "Halls of Stone",
+          "display_name": "Halls of Stone",
+          "unlock_level": 75,
+          "start": [
+            1153.24,
+            806.164,
+            195.937,
+            4.715
+          ],
+          "start_source": "areatrigger:5010",
+          "bosses": [
+            {
+              "encounter_id": 563,
+              "heroic_encounter_id": 564,
+              "boss_entry": 27977,
+              "boss_name": "Krystallus",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 565,
+              "heroic_encounter_id": 566,
+              "boss_entry": 27975,
+              "boss_name": "Maiden of Grief",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 567,
+              "heroic_encounter_id": 568,
+              "boss_entry": 0,
+              "boss_name": "Tribunal of Ages",
+              "boss_order": 3
+            },
+            {
+              "encounter_id": 569,
+              "heroic_encounter_id": 570,
+              "boss_entry": 27978,
+              "boss_name": "Sjonnir the Ironshaper",
+              "boss_order": 4
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "hellfire_ramparts",
+      "name": "Hellfire Ramparts",
+      "map_id": 543,
+      "normal_lfg_id": 136,
+      "heroic_lfg_id": 188,
+      "slices": [
+        {
+          "slice_key": "hellfire_ramparts_s1",
+          "name": "Hellfire Ramparts",
+          "display_name": "Hellfire Ramparts",
+          "unlock_level": 57,
+          "start": [
+            -1355.24,
+            1641.12,
+            68.2491,
+            0.6687
+          ],
+          "start_source": "areatrigger:4150",
+          "bosses": [
+            {
+              "encounter_id": 392,
+              "heroic_encounter_id": 393,
+              "boss_entry": 17306,
+              "boss_name": "Watchkeeper Gargolmar",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 394,
+              "heroic_encounter_id": 395,
+              "boss_entry": 17308,
+              "boss_name": "Omor the Unscarred",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 396,
+              "heroic_encounter_id": 397,
+              "boss_entry": 17537,
+              "boss_name": "Vazruden the Herald",
+              "boss_order": 3
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "lower_blackrock_spire",
+      "name": "Lower Blackrock Spire",
+      "map_id": 229,
+      "normal_lfg_id": 32,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "lower_blackrock_spire_s1",
+          "name": "Lower A",
+          "display_name": "Lower Blackrock Spire - Lower A",
+          "unlock_level": 55,
+          "start": [
+            78.5083,
+            -225.044,
+            49.839,
+            5.1
+          ],
+          "start_source": "lfg_dungeon_template",
+          "bosses": [
+            {
+              "encounter_id": 267,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9196,
+              "boss_name": "Highlord Omokk",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 268,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9236,
+              "boss_name": "Shadow Hunter Vosh'gajin",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 269,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9237,
+              "boss_name": "War Master Voone",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "lower_blackrock_spire_s2",
+          "name": "Lower B",
+          "display_name": "Lower Blackrock Spire - Lower B",
+          "unlock_level": 57,
+          "start": [
+            -116.52,
+            -553.68,
+            5.15,
+            -2.571667037811785
+          ],
+          "start_source": "near:Mother Smolderweb",
+          "bosses": [
+            {
+              "encounter_id": 270,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10596,
+              "boss_name": "Mother Smolderweb",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 271,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10584,
+              "boss_name": "Urok Doomhowl",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 272,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9736,
+              "boss_name": "Quartermaster Zigris",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "lower_blackrock_spire_s3",
+          "name": "Upper",
+          "display_name": "Lower Blackrock Spire - Upper",
+          "unlock_level": 59,
+          "start": [
+            -193.56216296524062,
+            -352.14357825532664,
+            64.4879,
+            1.5959301897030582
+          ],
+          "start_source": "near:Halycon",
+          "bosses": [
+            {
+              "encounter_id": 273,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10268,
+              "boss_name": "Gizrul the Slavener",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 274,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10220,
+              "boss_name": "Halycon",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 275,
+              "heroic_encounter_id": 0,
+              "boss_entry": 9568,
+              "boss_name": "Overlord Wyrmthalak",
+              "boss_order": 3
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "magisters_terrace",
+      "name": "Magisters' Terrace",
+      "map_id": 585,
+      "normal_lfg_id": 198,
+      "heroic_lfg_id": 201,
+      "slices": [
+        {
+          "slice_key": "magisters_terrace_s1",
+          "name": "Part 1",
+          "display_name": "Magisters' Terrace - Part 1",
+          "unlock_level": 68,
+          "start": [
+            7.09,
+            -0.45,
+            -2.8,
+            0.05
+          ],
+          "start_source": "areatrigger:4887",
+          "bosses": [
+            {
+              "encounter_id": 414,
+              "heroic_encounter_id": 415,
+              "boss_entry": 24723,
+              "boss_name": "Selin Fireheart",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 416,
+              "heroic_encounter_id": 417,
+              "boss_entry": 24744,
+              "boss_name": "Vexallus",
+              "boss_order": 2
+            }
+          ]
+        },
+        {
+          "slice_key": "magisters_terrace_s2",
+          "name": "Part 2",
+          "display_name": "Magisters' Terrace - Part 2",
+          "unlock_level": 71,
+          "start": [
+            134.141,
+            -14.3624,
+            -2.61992,
+            1.7835368415740196
+          ],
+          "start_source": "near:Priestess Delrissa",
+          "bosses": [
+            {
+              "encounter_id": 418,
+              "heroic_encounter_id": 419,
+              "boss_entry": 24560,
+              "boss_name": "Priestess Delrissa",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 420,
+              "heroic_encounter_id": 421,
+              "boss_entry": 24664,
+              "boss_name": "Kael'thas Sunstrider",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "mana_tombs",
+      "name": "Mana-Tombs",
+      "map_id": 557,
+      "normal_lfg_id": 148,
+      "heroic_lfg_id": 179,
+      "slices": [
+        {
+          "slice_key": "mana_tombs_s1",
+          "name": "Mana-Tombs",
+          "display_name": "Mana-Tombs",
+          "unlock_level": 62,
+          "start": [
+            0.0191,
+            0.9478,
+            -0.9543,
+            3.03164
+          ],
+          "start_source": "areatrigger:4405",
+          "bosses": [
+            {
+              "encounter_id": 203,
+              "heroic_encounter_id": 248,
+              "boss_entry": 18341,
+              "boss_name": "Pandemonius",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 204,
+              "heroic_encounter_id": 249,
+              "boss_entry": 18343,
+              "boss_name": "Tavarok",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 205,
+              "heroic_encounter_id": 251,
+              "boss_entry": 18344,
+              "boss_name": "Nexus-Prince Shaffar",
+              "boss_order": 3
+            }
+          ]
+        }
+      ],
+      "heroic_optional": [
+        {
+          "encounter_id": 250,
+          "boss_name": "Yor",
+          "boss_entry": 22930
+        }
+      ]
+    },
+    {
+      "layout_key": "maraudon_orange_crystals",
+      "name": "Maraudon - Orange Crystals",
+      "map_id": 349,
+      "normal_lfg_id": 26,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "maraudon_orange_crystals_s1",
+          "name": "Maraudon - Orange Crystals",
+          "display_name": "Maraudon - Orange Crystals",
+          "unlock_level": 41,
+          "start": [
+            1019.69,
+            -458.31,
+            -43.43,
+            0.31
+          ],
+          "start_source": "lfg_dungeon_template",
+          "bosses": [
+            {
+              "encounter_id": 422,
+              "heroic_encounter_id": 0,
+              "boss_entry": 13282,
+              "boss_name": "Noxxion",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 423,
+              "heroic_encounter_id": 0,
+              "boss_entry": 12258,
+              "boss_name": "Razorlash",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "maraudon_pristine_waters",
+      "name": "Maraudon - Pristine Waters",
+      "map_id": 349,
+      "normal_lfg_id": 273,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "maraudon_pristine_waters_s1",
+          "name": "Part 1",
+          "display_name": "Maraudon - Pristine Waters - Part 1",
+          "unlock_level": 43,
+          "start": [
+            495.702,
+            17.3372,
+            -96.3128,
+            3.11854
+          ],
+          "start_source": "lfg_dungeon_template",
+          "bosses": [
+            {
+              "encounter_id": 425,
+              "heroic_encounter_id": 0,
+              "boss_entry": 12225,
+              "boss_name": "Celebras the Cursed",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 426,
+              "heroic_encounter_id": 0,
+              "boss_entry": 12203,
+              "boss_name": "Landslide",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 427,
+              "heroic_encounter_id": 0,
+              "boss_entry": 13601,
+              "boss_name": "Tinkerer Gizlock",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "maraudon_pristine_waters_s2",
+          "name": "Part 2",
+          "display_name": "Maraudon - Pristine Waters - Part 2",
+          "unlock_level": 46,
+          "start": [
+            46.99377897903415,
+            -79.06141353690266,
+            -199.554,
+            1.9292199802694527
+          ],
+          "start_source": "near:Rotgrip",
+          "bosses": [
+            {
+              "encounter_id": 428,
+              "heroic_encounter_id": 0,
+              "boss_entry": 13596,
+              "boss_name": "Rotgrip",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 429,
+              "heroic_encounter_id": 0,
+              "boss_entry": 12201,
+              "boss_name": "Princess Theradras",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "maraudon_purple_crystals",
+      "name": "Maraudon - Purple Crystals",
+      "map_id": 349,
+      "normal_lfg_id": 272,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "maraudon_purple_crystals_s1",
+          "name": "Maraudon - Purple Crystals",
+          "display_name": "Maraudon - Purple Crystals",
+          "unlock_level": 39,
+          "start": [
+            752.91,
+            -616.53,
+            -33.11,
+            1.37
+          ],
+          "start_source": "lfg_dungeon_template",
+          "bosses": [
+            {
+              "encounter_id": 424,
+              "heroic_encounter_id": 0,
+              "boss_entry": 12236,
+              "boss_name": "Lord Vyletongue",
+              "boss_order": 1
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "pit_of_saron",
+      "name": "Pit of Saron",
+      "map_id": 658,
+      "normal_lfg_id": 253,
+      "heroic_lfg_id": 254,
+      "slices": [
+        {
+          "slice_key": "pit_of_saron_s1",
+          "name": "Pit of Saron",
+          "display_name": "Pit of Saron",
+          "unlock_level": 80,
+          "start": [
+            435.743,
+            212.413,
+            528.709,
+            6.25646
+          ],
+          "start_source": "areatrigger:5637",
+          "bosses": [
+            {
+              "encounter_id": 833,
+              "heroic_encounter_id": 834,
+              "boss_entry": 36494,
+              "boss_name": "Forgemaster Garfrost",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 835,
+              "heroic_encounter_id": 836,
+              "boss_entry": 36476,
+              "boss_name": "Krick",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 837,
+              "heroic_encounter_id": 838,
+              "boss_entry": 36658,
+              "boss_name": "Overlrod Tyrannus",
+              "boss_order": 3
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "ragefire_chasm",
+      "name": "Ragefire Chasm",
+      "map_id": 389,
+      "normal_lfg_id": 4,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "ragefire_chasm_s1",
+          "name": "Ragefire Chasm",
+          "display_name": "Ragefire Chasm",
+          "unlock_level": 15,
+          "start": [
+            3.81,
+            -14.82,
+            -17.84,
+            4.39
+          ],
+          "start_source": "areatrigger:2230",
+          "bosses": [
+            {
+              "encounter_id": 430,
+              "heroic_encounter_id": 0,
+              "boss_entry": 11517,
+              "boss_name": "Oggleflint",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 431,
+              "heroic_encounter_id": 0,
+              "boss_entry": 11520,
+              "boss_name": "Taragaman the Hungerer",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "razorfen_downs",
+      "name": "Razorfen Downs",
+      "map_id": 129,
+      "normal_lfg_id": 20,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "razorfen_downs_s1",
+          "name": "Part 1",
+          "display_name": "Razorfen Downs - Part 1",
+          "unlock_level": 32,
+          "start": [
+            2592.55,
+            1107.5,
+            51.29,
+            4.74
+          ],
+          "start_source": "areatrigger:442",
+          "bosses": [
+            {
+              "encounter_id": 434,
+              "heroic_encounter_id": 0,
+              "boss_entry": 7355,
+              "boss_name": "Tuten'kash",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 435,
+              "heroic_encounter_id": 0,
+              "boss_entry": 7357,
+              "boss_name": "Mordresh Fire Eye",
+              "boss_order": 2
+            }
+          ]
+        },
+        {
+          "slice_key": "razorfen_downs_s2",
+          "name": "Part 2",
+          "display_name": "Razorfen Downs - Part 2",
+          "unlock_level": 35,
+          "start": [
+            2472.65,
+            986.829,
+            23.6995,
+            1.7652961325568939
+          ],
+          "start_source": "near:Glutton",
+          "bosses": [
+            {
+              "encounter_id": 436,
+              "heroic_encounter_id": 0,
+              "boss_entry": 8567,
+              "boss_name": "Glutton",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 437,
+              "heroic_encounter_id": 0,
+              "boss_entry": 7358,
+              "boss_name": "Amnennar the Coldbringer",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "razorfen_kraul",
+      "name": "Razorfen Kraul",
+      "map_id": 47,
+      "normal_lfg_id": 16,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "razorfen_kraul_s1",
+          "name": "Part 1",
+          "display_name": "Razorfen Kraul - Part 1",
+          "unlock_level": 22,
+          "start": [
+            1943.0,
+            1544.63,
+            82.0,
+            1.38
+          ],
+          "start_source": "areatrigger:244",
+          "bosses": [
+            {
+              "encounter_id": 438,
+              "heroic_encounter_id": 0,
+              "boss_entry": 6168,
+              "boss_name": "Roogug",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 439,
+              "heroic_encounter_id": 0,
+              "boss_entry": 4424,
+              "boss_name": "Aggem Thorncurse",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 440,
+              "heroic_encounter_id": 0,
+              "boss_entry": 4428,
+              "boss_name": "Death Speaker Jargba",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "razorfen_kraul_s2",
+          "name": "Part 2",
+          "display_name": "Razorfen Kraul - Part 2",
+          "unlock_level": 25,
+          "start": [
+            2207.6,
+            1611.83,
+            81.6424,
+            1.7278894790517068
+          ],
+          "start_source": "near:Overlord Ramtusk",
+          "bosses": [
+            {
+              "encounter_id": 441,
+              "heroic_encounter_id": 0,
+              "boss_entry": 4420,
+              "boss_name": "Overlord Ramtusk",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 443,
+              "heroic_encounter_id": 0,
+              "boss_entry": 4421,
+              "boss_name": "Charlga Razorflank",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "scarlet_monastery_armory",
+      "name": "Scarlet Monastery - Armory",
+      "map_id": 189,
+      "normal_lfg_id": 163,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "scarlet_monastery_armory_s1",
+          "name": "Scarlet Monastery - Armory",
+          "display_name": "Scarlet Monastery - Armory",
+          "unlock_level": 32,
+          "start": [
+            1610.83,
+            -323.433,
+            18.6738,
+            6.28022
+          ],
+          "start_source": "lfg_dungeon_template",
+          "bosses": [
+            {
+              "encounter_id": 448,
+              "heroic_encounter_id": 0,
+              "boss_entry": 3975,
+              "boss_name": "Herod",
+              "boss_order": 1
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "scarlet_monastery_cathedral",
+      "name": "Scarlet Monastery - Cathedral",
+      "map_id": 189,
+      "normal_lfg_id": 164,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "scarlet_monastery_cathedral_s1",
+          "name": "Scarlet Monastery - Cathedral",
+          "display_name": "Scarlet Monastery - Cathedral",
+          "unlock_level": 35,
+          "start": [
+            855.683,
+            1321.5,
+            18.6709,
+            0.001747
+          ],
+          "start_source": "lfg_dungeon_template",
+          "bosses": [
+            {
+              "encounter_id": 449,
+              "heroic_encounter_id": 0,
+              "boss_entry": 4542,
+              "boss_name": "High Inquisitor Fairbanks",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 450,
+              "heroic_encounter_id": 0,
+              "boss_entry": 3977,
+              "boss_name": "High Inquisitor Whitemane",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "scarlet_monastery_graveyard",
+      "name": "Scarlet Monastery - Graveyard",
+      "map_id": 189,
+      "normal_lfg_id": 18,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "scarlet_monastery_graveyard_s1",
+          "name": "Scarlet Monastery - Graveyard",
+          "display_name": "Scarlet Monastery - Graveyard",
+          "unlock_level": 27,
+          "start": [
+            1688.99,
+            1053.48,
+            18.6775,
+            0.00117
+          ],
+          "start_source": "lfg_dungeon_template",
+          "bosses": [
+            {
+              "encounter_id": 444,
+              "heroic_encounter_id": 0,
+              "boss_entry": 3983,
+              "boss_name": "Interrogator Vishas",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 445,
+              "heroic_encounter_id": 0,
+              "boss_entry": 4543,
+              "boss_name": "Bloodmage Thalnos",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "scarlet_monastery_library",
+      "name": "Scarlet Monastery - Library",
+      "map_id": 189,
+      "normal_lfg_id": 165,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "scarlet_monastery_library_s1",
+          "name": "Scarlet Monastery - Library",
+          "display_name": "Scarlet Monastery - Library",
+          "unlock_level": 30,
+          "start": [
+            255.346,
+            -209.09,
+            18.6773,
+            6.26656
+          ],
+          "start_source": "lfg_dungeon_template",
+          "bosses": [
+            {
+              "encounter_id": 446,
+              "heroic_encounter_id": 0,
+              "boss_entry": 3974,
+              "boss_name": "Houndmaster Loksey",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 447,
+              "heroic_encounter_id": 0,
+              "boss_entry": 6487,
+              "boss_name": "Arcanist Doan",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "scholomance",
+      "name": "Scholomance",
+      "map_id": 289,
+      "normal_lfg_id": 2,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "scholomance_s1",
+          "name": "Lower A",
+          "display_name": "Scholomance - Lower A",
+          "unlock_level": 55,
+          "start": [
+            196.37,
+            127.05,
+            134.91,
+            6.09
+          ],
+          "start_source": "lfg_dungeon_template",
+          "bosses": [
+            {
+              "encounter_id": 451,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10506,
+              "boss_name": "Kirtonos the Herald",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 452,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10503,
+              "boss_name": "Jandice Barov",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 453,
+              "heroic_encounter_id": 0,
+              "boss_entry": 11622,
+              "boss_name": "Rattlegore",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "scholomance_s2",
+          "name": "Lower B",
+          "display_name": "Scholomance - Lower B",
+          "unlock_level": 57,
+          "start": [
+            137.237,
+            140.411,
+            93.1367,
+            -1.0734937500609243
+          ],
+          "start_source": "near:Marduk Blackpool",
+          "bosses": [
+            {
+              "encounter_id": 454,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10433,
+              "boss_name": "Marduk Blackpool",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 455,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10432,
+              "boss_name": "Vectus",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 456,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10508,
+              "boss_name": "Ras Frostwhisper",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "scholomance_s3",
+          "name": "Upper A",
+          "display_name": "Scholomance - Upper A",
+          "unlock_level": 59,
+          "start": [
+            78.05100629449959,
+            9.077122159062702,
+            85.3117,
+            -0.9081935086160923
+          ],
+          "start_source": "near:Instructor Malicia",
+          "bosses": [
+            {
+              "encounter_id": 457,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10505,
+              "boss_name": "Instructor Malicia",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 458,
+              "heroic_encounter_id": 0,
+              "boss_entry": 11261,
+              "boss_name": "Doctor Theolen Krastinov",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 459,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10901,
+              "boss_name": "Lorekeeper Polkelt",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "scholomance_s4",
+          "name": "Upper B",
+          "display_name": "Scholomance - Upper B",
+          "unlock_level": 60,
+          "start": [
+            123.306,
+            3.93283,
+            85.3117,
+            -2.8681171395034877
+          ],
+          "start_source": "near:The Ravenian",
+          "bosses": [
+            {
+              "encounter_id": 460,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10507,
+              "boss_name": "The Ravenian",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 461,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10504,
+              "boss_name": "Lord Alexei Barov",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 462,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10502,
+              "boss_name": "Lady Illucia Barov",
+              "boss_order": 3
+            },
+            {
+              "encounter_id": 463,
+              "heroic_encounter_id": 0,
+              "boss_entry": 1853,
+              "boss_name": "Darkmaster Gandling",
+              "boss_order": 4
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "sethekk_halls",
+      "name": "Sethekk Halls",
+      "map_id": 556,
+      "normal_lfg_id": 150,
+      "heroic_lfg_id": 180,
+      "slices": [
+        {
+          "slice_key": "sethekk_halls_s1",
+          "name": "Sethekk Halls",
+          "display_name": "Sethekk Halls",
+          "unlock_level": 65,
+          "start": [
+            -4.6811,
+            -0.0930796,
+            0.0062,
+            0.0353424
+          ],
+          "start_source": "areatrigger:4406",
+          "bosses": [
+            {
+              "encounter_id": 206,
+              "heroic_encounter_id": 252,
+              "boss_entry": 18472,
+              "boss_name": "Darkweaver Syth",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 207,
+              "heroic_encounter_id": 254,
+              "boss_entry": 18473,
+              "boss_name": "Talon King Ikiss",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": [
+        {
+          "encounter_id": 253,
+          "boss_name": "Anzu",
+          "boss_entry": 23035
+        }
+      ]
+    },
+    {
+      "layout_key": "shadow_labyrinth",
+      "name": "Shadow Labyrinth",
+      "map_id": 555,
+      "normal_lfg_id": 151,
+      "heroic_lfg_id": 181,
+      "slices": [
+        {
+          "slice_key": "shadow_labyrinth_s1",
+          "name": "Part 1",
+          "display_name": "Shadow Labyrinth - Part 1",
+          "unlock_level": 67,
+          "start": [
+            0.488033,
+            -0.215935,
+            -1.12788,
+            3.15888
+          ],
+          "start_source": "areatrigger:4407",
+          "bosses": [
+            {
+              "encounter_id": 208,
+              "heroic_encounter_id": 255,
+              "boss_entry": 18731,
+              "boss_name": "Ambassador Hellmaw",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 209,
+              "heroic_encounter_id": 256,
+              "boss_entry": 18667,
+              "boss_name": "Blackheart the Inciter",
+              "boss_order": 2
+            }
+          ]
+        },
+        {
+          "slice_key": "shadow_labyrinth_s2",
+          "name": "Part 2",
+          "display_name": "Shadow Labyrinth - Part 2",
+          "unlock_level": 70,
+          "start": [
+            -257.9644048985651,
+            -250.36084408176066,
+            17.1697,
+            -1.2498576019526468
+          ],
+          "start_source": "near:Grandmaster Vorpil",
+          "bosses": [
+            {
+              "encounter_id": 210,
+              "heroic_encounter_id": 257,
+              "boss_entry": 18732,
+              "boss_name": "Grandmaster Vorpil",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 211,
+              "heroic_encounter_id": 258,
+              "boss_entry": 18708,
+              "boss_name": "Murmur",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "shadowfang_keep",
+      "name": "Shadowfang Keep",
+      "map_id": 33,
+      "normal_lfg_id": 8,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "shadowfang_keep_s1",
+          "name": "Part 1",
+          "display_name": "Shadowfang Keep - Part 1",
+          "unlock_level": 16,
+          "start": [
+            -229.135,
+            2109.18,
+            76.8898,
+            1.267
+          ],
+          "start_source": "areatrigger:145",
+          "bosses": [
+            {
+              "encounter_id": 464,
+              "heroic_encounter_id": 0,
+              "boss_entry": 3914,
+              "boss_name": "Rethilgore",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 465,
+              "heroic_encounter_id": 0,
+              "boss_entry": 3886,
+              "boss_name": "Razorclaw the Butcher",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 466,
+              "heroic_encounter_id": 0,
+              "boss_entry": 3887,
+              "boss_name": "Baron Silverlaine",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "shadowfang_keep_s2",
+          "name": "Part 2",
+          "display_name": "Shadowfang Keep - Part 2",
+          "unlock_level": 18,
+          "start": [
+            -229.406,
+            2272.55,
+            75.0827,
+            -1.0914691891383044
+          ],
+          "start_source": "near:Commander Springvale",
+          "bosses": [
+            {
+              "encounter_id": 467,
+              "heroic_encounter_id": 0,
+              "boss_entry": 4278,
+              "boss_name": "Commander Springvale",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 468,
+              "heroic_encounter_id": 0,
+              "boss_entry": 4279,
+              "boss_name": "Odo the Blindwatcher",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 469,
+              "heroic_encounter_id": 0,
+              "boss_entry": 4274,
+              "boss_name": "Fenrus the Devourer",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "shadowfang_keep_s3",
+          "name": "Part 3",
+          "display_name": "Shadowfang Keep - Part 3",
+          "unlock_level": 20,
+          "start": [
+            -135.609,
+            2168.66,
+            128.779,
+            -0.4190593452130494
+          ],
+          "start_source": "near:Wolf Master Nandos",
+          "bosses": [
+            {
+              "encounter_id": 470,
+              "heroic_encounter_id": 0,
+              "boss_entry": 3927,
+              "boss_name": "Wolf Master Nandos",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 471,
+              "heroic_encounter_id": 0,
+              "boss_entry": 4275,
+              "boss_name": "Archmage Arugal",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "shattered_halls",
+      "name": "Shattered Halls",
+      "map_id": 540,
+      "normal_lfg_id": 138,
+      "heroic_lfg_id": 189,
+      "slices": [
+        {
+          "slice_key": "shattered_halls_s1",
+          "name": "Shattered Halls",
+          "display_name": "Shattered Halls",
+          "unlock_level": 67,
+          "start": [
+            -40.8716,
+            -19.7538,
+            -13.8065,
+            1.11133
+          ],
+          "start_source": "areatrigger:4151",
+          "bosses": [
+            {
+              "encounter_id": 407,
+              "heroic_encounter_id": 408,
+              "boss_entry": 16807,
+              "boss_name": "Grand Warlock Nethekurse",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 410,
+              "heroic_encounter_id": 411,
+              "boss_entry": 16809,
+              "boss_name": "Warbringer O'mrogg",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 412,
+              "heroic_encounter_id": 413,
+              "boss_entry": 16808,
+              "boss_name": "Warchief Kargath Bladefist",
+              "boss_order": 3
+            }
+          ]
+        }
+      ],
+      "heroic_optional": [
+        {
+          "encounter_id": 409,
+          "boss_name": "Blood Guard Porung",
+          "boss_entry": 20923
+        }
+      ]
+    },
+    {
+      "layout_key": "slave_pens",
+      "name": "Slave Pens",
+      "map_id": 547,
+      "normal_lfg_id": 140,
+      "heroic_lfg_id": 184,
+      "slices": [
+        {
+          "slice_key": "slave_pens_s1",
+          "name": "Slave Pens",
+          "display_name": "Slave Pens",
+          "unlock_level": 60,
+          "start": [
+            120.101,
+            -131.957,
+            -0.801547,
+            1.47574
+          ],
+          "start_source": "areatrigger:4365",
+          "bosses": [
+            {
+              "encounter_id": 301,
+              "heroic_encounter_id": 304,
+              "boss_entry": 17941,
+              "boss_name": "Mennu the Betrayer",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 302,
+              "heroic_encounter_id": 305,
+              "boss_entry": 17991,
+              "boss_name": "Rokmar the Crackler",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 303,
+              "heroic_encounter_id": 306,
+              "boss_entry": 17942,
+              "boss_name": "Quagmirran",
+              "boss_order": 3
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "stormwind_stockade",
+      "name": "Stormwind Stockade",
+      "map_id": 34,
+      "normal_lfg_id": 12,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "stormwind_stockade_s1",
+          "name": "Part 1",
+          "display_name": "Stormwind Stockade - Part 1",
+          "unlock_level": 20,
+          "start": [
+            54.23,
+            0.28,
+            -18.34,
+            6.26
+          ],
+          "start_source": "areatrigger:101",
+          "bosses": [
+            {
+              "encounter_id": 536,
+              "heroic_encounter_id": 0,
+              "boss_entry": 1696,
+              "boss_name": "Targorr the Dread",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 537,
+              "heroic_encounter_id": 0,
+              "boss_entry": 1666,
+              "boss_name": "Kam Deepfury",
+              "boss_order": 2
+            }
+          ]
+        },
+        {
+          "slice_key": "stormwind_stockade_s2",
+          "name": "Part 2",
+          "display_name": "Stormwind Stockade - Part 2",
+          "unlock_level": 23,
+          "start": [
+            114.613,
+            -86.3965,
+            -33.9396,
+            -2.0090041061193715
+          ],
+          "start_source": "near:Hamhock",
+          "bosses": [
+            {
+              "encounter_id": 538,
+              "heroic_encounter_id": 0,
+              "boss_entry": 1717,
+              "boss_name": "Hamhock",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 539,
+              "heroic_encounter_id": 0,
+              "boss_entry": 1716,
+              "boss_name": "Bazil Thredd",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "stratholme_main_gate",
+      "name": "Stratholme - Main Gate",
+      "map_id": 329,
+      "normal_lfg_id": 40,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "stratholme_main_gate_s1",
+          "name": "Part 1",
+          "display_name": "Stratholme - Main Gate - Part 1",
+          "unlock_level": 55,
+          "start": [
+            3395.09,
+            -3380.25,
+            142.702,
+            0.1
+          ],
+          "start_source": "lfg_dungeon_template",
+          "bosses": [
+            {
+              "encounter_id": 472,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10516,
+              "boss_name": "The Unforgiven",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 473,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10558,
+              "boss_name": "Hearthsinger Forresten",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 474,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10808,
+              "boss_name": "Timmy the Cruel",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "stratholme_main_gate_s2",
+          "name": "Part 2",
+          "display_name": "Stratholme - Main Gate - Part 2",
+          "unlock_level": 57,
+          "start": [
+            3573.64,
+            -2968.94,
+            125.085,
+            1.573009412021546
+          ],
+          "start_source": "near:Cannon Master Willey",
+          "bosses": [
+            {
+              "encounter_id": 475,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10997,
+              "boss_name": "Cannon Master Willey",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 476,
+              "heroic_encounter_id": 0,
+              "boss_entry": 11032,
+              "boss_name": "Malor the Zealous",
+              "boss_order": 2
+            }
+          ]
+        },
+        {
+          "slice_key": "stratholme_main_gate_s3",
+          "name": "Part 3",
+          "display_name": "Stratholme - Main Gate - Part 3",
+          "unlock_level": 59,
+          "start": [
+            3473.06,
+            -3093.76,
+            136.629,
+            -2.6278160392235814
+          ],
+          "start_source": "near:Archivist Galford",
+          "bosses": [
+            {
+              "encounter_id": 477,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10811,
+              "boss_name": "Archivist Galford",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 478,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10813,
+              "boss_name": "Balnazzar",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "stratholme_service_entrance",
+      "name": "Stratholme - Service Entrance",
+      "map_id": 329,
+      "normal_lfg_id": 274,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "stratholme_service_entrance_s1",
+          "name": "Part 1",
+          "display_name": "Stratholme - Service Entrance - Part 1",
+          "unlock_level": 55,
+          "start": [
+            3593.15,
+            -3646.56,
+            138.5,
+            5.33
+          ],
+          "start_source": "lfg_dungeon_template",
+          "bosses": [
+            {
+              "encounter_id": 479,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10436,
+              "boss_name": "Baroness Anastari",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 480,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10437,
+              "boss_name": "Nerub'enkan",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 481,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10438,
+              "boss_name": "Maleki the Pallid",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "stratholme_service_entrance_s2",
+          "name": "Part 2",
+          "display_name": "Stratholme - Service Entrance - Part 2",
+          "unlock_level": 58,
+          "start": [
+            3677.1888200770118,
+            -3620.2130060846143,
+            137.984,
+            3.064874126522429
+          ],
+          "start_source": "near:Magistrate Barthilas",
+          "bosses": [
+            {
+              "encounter_id": 482,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10435,
+              "boss_name": "Magistrate Barthilas",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 483,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10439,
+              "boss_name": "Ramnstein the Gorger",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 484,
+              "heroic_encounter_id": 0,
+              "boss_entry": 10440,
+              "boss_name": "Baron Rivendare",
+              "boss_order": 3
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "sunken_temple",
+      "name": "Sunken Temple",
+      "map_id": 109,
+      "normal_lfg_id": 28,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "sunken_temple_s1",
+          "name": "Part 1",
+          "display_name": "Sunken Temple - Part 1",
+          "unlock_level": 45,
+          "start": [
+            -319.24,
+            99.9,
+            -131.85,
+            3.19
+          ],
+          "start_source": "areatrigger:446",
+          "bosses": [
+            {
+              "encounter_id": 485,
+              "heroic_encounter_id": 0,
+              "boss_entry": 8580,
+              "boss_name": "Atal'alarion",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 486,
+              "heroic_encounter_id": 0,
+              "boss_entry": 5721,
+              "boss_name": "Dreamscythe",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 487,
+              "heroic_encounter_id": 0,
+              "boss_entry": 5720,
+              "boss_name": "Weaver",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "sunken_temple_s2",
+          "name": "Part 2",
+          "display_name": "Sunken Temple - Part 2",
+          "unlock_level": 47,
+          "start": [
+            -428.0264415127945,
+            -72.23805686683687,
+            -88.224,
+            -1.4178838666975986
+          ],
+          "start_source": "near:Jammal'an the Prophet",
+          "bosses": [
+            {
+              "encounter_id": 488,
+              "heroic_encounter_id": 0,
+              "boss_entry": 5710,
+              "boss_name": "Jammal'an the Prophet",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 490,
+              "heroic_encounter_id": 0,
+              "boss_entry": 5719,
+              "boss_name": "Morphaz",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 491,
+              "heroic_encounter_id": 0,
+              "boss_entry": 5722,
+              "boss_name": "Hazzas",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "sunken_temple_s3",
+          "name": "Part 3",
+          "display_name": "Sunken Temple - Part 3",
+          "unlock_level": 49,
+          "start": [
+            -659.4543507605864,
+            -21.803660354901837,
+            -90.8352,
+            -1.4939098277136191
+          ],
+          "start_source": "near:Shade of Eranikus",
+          "bosses": [
+            {
+              "encounter_id": 492,
+              "heroic_encounter_id": 0,
+              "boss_entry": 8443,
+              "boss_name": "Avatar of Hakkar",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 493,
+              "heroic_encounter_id": 0,
+              "boss_entry": 5709,
+              "boss_name": "Shade of Eranikus",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "the_arcatraz",
+      "name": "The Arcatraz",
+      "map_id": 552,
+      "normal_lfg_id": 174,
+      "heroic_lfg_id": 190,
+      "slices": [
+        {
+          "slice_key": "the_arcatraz_s1",
+          "name": "Part 1",
+          "display_name": "The Arcatraz - Part 1",
+          "unlock_level": 68,
+          "start": [
+            -1.23165,
+            0.0143459,
+            -0.204293,
+            0.0157123
+          ],
+          "start_source": "areatrigger:4468",
+          "bosses": [
+            {
+              "encounter_id": 494,
+              "heroic_encounter_id": 495,
+              "boss_entry": 20870,
+              "boss_name": "Zereketh the Unbound",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 496,
+              "heroic_encounter_id": 497,
+              "boss_entry": 20885,
+              "boss_name": "Dalliah the Doomsayer",
+              "boss_order": 2
+            }
+          ]
+        },
+        {
+          "slice_key": "the_arcatraz_s2",
+          "name": "Part 2",
+          "display_name": "The Arcatraz - Part 2",
+          "unlock_level": 71,
+          "start": [
+            124.995,
+            147.422,
+            22.4411,
+            1.0784293367516231
+          ],
+          "start_source": "near:Wrath-Scryer Soccothrates",
+          "bosses": [
+            {
+              "encounter_id": 498,
+              "heroic_encounter_id": 499,
+              "boss_entry": 20886,
+              "boss_name": "Wrath-Scryer Soccothrates",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 500,
+              "heroic_encounter_id": 501,
+              "boss_entry": 20912,
+              "boss_name": "Harbinger Skyriss",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "the_black_morass",
+      "name": "The Black Morass",
+      "map_id": 269,
+      "normal_lfg_id": 171,
+      "heroic_lfg_id": 182,
+      "slices": [
+        {
+          "slice_key": "the_black_morass_s1",
+          "name": "The Black Morass",
+          "display_name": "The Black Morass",
+          "unlock_level": 68,
+          "start": [
+            -1496.24,
+            7034.7,
+            32.5619,
+            1.75699
+          ],
+          "start_source": "areatrigger:4320",
+          "bosses": [
+            {
+              "encounter_id": 287,
+              "heroic_encounter_id": 288,
+              "boss_entry": 17879,
+              "boss_name": "Chrono Lord Deja",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 289,
+              "heroic_encounter_id": 290,
+              "boss_entry": 17880,
+              "boss_name": "Temporus",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 291,
+              "heroic_encounter_id": 292,
+              "boss_entry": 17881,
+              "boss_name": "Aeonus",
+              "boss_order": 3
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "the_botanica",
+      "name": "The Botanica",
+      "map_id": 553,
+      "normal_lfg_id": 173,
+      "heroic_lfg_id": 191,
+      "slices": [
+        {
+          "slice_key": "the_botanica_s1",
+          "name": "Part 1",
+          "display_name": "The Botanica - Part 1",
+          "unlock_level": 67,
+          "start": [
+            40.0395,
+            -28.613,
+            -1.1189,
+            2.35856
+          ],
+          "start_source": "areatrigger:4467",
+          "bosses": [
+            {
+              "encounter_id": 502,
+              "heroic_encounter_id": 504,
+              "boss_entry": 17976,
+              "boss_name": "Commander Sarannis",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 505,
+              "heroic_encounter_id": 506,
+              "boss_entry": 17975,
+              "boss_name": "High Botanist Freywinn",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 507,
+              "heroic_encounter_id": 508,
+              "boss_entry": 17978,
+              "boss_name": "Thorngrin the Tender",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "the_botanica_s2",
+          "name": "Part 2",
+          "display_name": "The Botanica - Part 2",
+          "unlock_level": 70,
+          "start": [
+            -179.922,
+            401.107,
+            -17.6042,
+            -2.754804871715237
+          ],
+          "start_source": "near:Laj",
+          "bosses": [
+            {
+              "encounter_id": 509,
+              "heroic_encounter_id": 510,
+              "boss_entry": 17980,
+              "boss_name": "Laj",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 511,
+              "heroic_encounter_id": 512,
+              "boss_entry": 17977,
+              "boss_name": "Warp Splinter",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "the_culling_of_stratholme",
+      "name": "The Culling of Stratholme",
+      "map_id": 595,
+      "normal_lfg_id": 209,
+      "heroic_lfg_id": 210,
+      "slices": [
+        {
+          "slice_key": "the_culling_of_stratholme_s1",
+          "name": "The Culling of Stratholme",
+          "display_name": "The Culling of Stratholme",
+          "unlock_level": 77,
+          "start": [
+            1431.1,
+            556.92,
+            36.69,
+            5.16
+          ],
+          "start_source": "areatrigger:5150",
+          "bosses": [
+            {
+              "encounter_id": 293,
+              "heroic_encounter_id": 297,
+              "boss_entry": 26529,
+              "boss_name": "Meathook",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 294,
+              "heroic_encounter_id": 298,
+              "boss_entry": 26530,
+              "boss_name": "Salram the Fleshcrafter",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 295,
+              "heroic_encounter_id": 299,
+              "boss_entry": 26532,
+              "boss_name": "Chrono-Lord Epoch",
+              "boss_order": 3
+            },
+            {
+              "encounter_id": 296,
+              "heroic_encounter_id": 300,
+              "boss_entry": 0,
+              "boss_name": "Mal'ganis",
+              "boss_order": 4
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "the_escape_from_durnholde",
+      "name": "The Escape From Durnholde",
+      "map_id": 560,
+      "normal_lfg_id": 170,
+      "heroic_lfg_id": 183,
+      "slices": [
+        {
+          "slice_key": "the_escape_from_durnholde_s1",
+          "name": "The Escape From Durnholde",
+          "display_name": "The Escape From Durnholde",
+          "unlock_level": 64,
+          "start": [
+            2741.87,
+            1315.25,
+            14.0423,
+            2.96016
+          ],
+          "start_source": "areatrigger:4321",
+          "bosses": [
+            {
+              "encounter_id": 281,
+              "heroic_encounter_id": 282,
+              "boss_entry": 18096,
+              "boss_name": "Epoch Hunter",
+              "boss_order": 1
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "the_forge_of_souls",
+      "name": "The Forge of Souls",
+      "map_id": 632,
+      "normal_lfg_id": 251,
+      "heroic_lfg_id": 252,
+      "slices": [
+        {
+          "slice_key": "the_forge_of_souls_s1",
+          "name": "The Forge of Souls",
+          "display_name": "The Forge of Souls",
+          "unlock_level": 80,
+          "start": [
+            4922.86,
+            2175.63,
+            638.734,
+            2.00355
+          ],
+          "start_source": "areatrigger:5635",
+          "bosses": [
+            {
+              "encounter_id": 829,
+              "heroic_encounter_id": 830,
+              "boss_entry": 36497,
+              "boss_name": "Bronjahm",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 831,
+              "heroic_encounter_id": 832,
+              "boss_entry": 36502,
+              "boss_name": "Devourer of Souls",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "the_mechanar",
+      "name": "The Mechanar",
+      "map_id": 554,
+      "normal_lfg_id": 172,
+      "heroic_lfg_id": 192,
+      "slices": [
+        {
+          "slice_key": "the_mechanar_s1",
+          "name": "The Mechanar",
+          "display_name": "The Mechanar",
+          "unlock_level": 67,
+          "start": [
+            -28.906,
+            0.680314,
+            -1.81282,
+            0.0345509
+          ],
+          "start_source": "areatrigger:4469",
+          "bosses": [
+            {
+              "encounter_id": 513,
+              "heroic_encounter_id": 514,
+              "boss_entry": 19219,
+              "boss_name": "Mechano-Lord Capacitus",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 515,
+              "heroic_encounter_id": 516,
+              "boss_entry": 19221,
+              "boss_name": "Nethermancer Sepethrea",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 517,
+              "heroic_encounter_id": 518,
+              "boss_entry": 19220,
+              "boss_name": "Pathaleon the Calculator",
+              "boss_order": 3
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "the_nexus",
+      "name": "The Nexus",
+      "map_id": 576,
+      "normal_lfg_id": 225,
+      "heroic_lfg_id": 226,
+      "slices": [
+        {
+          "slice_key": "the_nexus_s1",
+          "name": "Part 1",
+          "display_name": "The Nexus - Part 1",
+          "unlock_level": 69,
+          "start": [
+            145.87,
+            -10.554,
+            -16.636,
+            1.528
+          ],
+          "start_source": "areatrigger:4983",
+          "bosses": [
+            {
+              "encounter_id": 520,
+              "heroic_encounter_id": 521,
+              "boss_entry": 26731,
+              "boss_name": "Grand Magus Telestra",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 522,
+              "heroic_encounter_id": 523,
+              "boss_entry": 26763,
+              "boss_name": "Anomalus",
+              "boss_order": 2
+            }
+          ]
+        },
+        {
+          "slice_key": "the_nexus_s2",
+          "name": "Part 2",
+          "display_name": "The Nexus - Part 2",
+          "unlock_level": 72,
+          "start": [
+            278.7588649112522,
+            -227.7737556955288,
+            -9.01765,
+            2.9723026450864793
+          ],
+          "start_source": "near:Ormorok the Tree-Shaper",
+          "bosses": [
+            {
+              "encounter_id": 524,
+              "heroic_encounter_id": 525,
+              "boss_entry": 26794,
+              "boss_name": "Ormorok the Tree-Shaper",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 526,
+              "heroic_encounter_id": 527,
+              "boss_entry": 26723,
+              "boss_name": "Keristrasza",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": [
+        {
+          "encounter_id": 519,
+          "boss_name": "Frozen Commander",
+          "boss_entry": 26796
+        },
+        {
+          "encounter_id": 525,
+          "boss_name": "Ormrok the Tree-Shaper",
+          "boss_entry": 26794
+        }
+      ]
+    },
+    {
+      "layout_key": "the_oculus",
+      "name": "The Oculus",
+      "map_id": 578,
+      "normal_lfg_id": 206,
+      "heroic_lfg_id": 211,
+      "slices": [
+        {
+          "slice_key": "the_oculus_s1",
+          "name": "Part 1",
+          "display_name": "The Oculus - Part 1",
+          "unlock_level": 77,
+          "start": [
+            1055.93,
+            986.85,
+            361.07,
+            5.745
+          ],
+          "start_source": "areatrigger:5246",
+          "bosses": [
+            {
+              "encounter_id": 528,
+              "heroic_encounter_id": 529,
+              "boss_entry": 27654,
+              "boss_name": "Drakos the Interrogator",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 530,
+              "heroic_encounter_id": 531,
+              "boss_entry": 27447,
+              "boss_name": "Varos Cloudstrider",
+              "boss_order": 2
+            }
+          ]
+        },
+        {
+          "slice_key": "the_oculus_s2",
+          "name": "Part 2",
+          "display_name": "The Oculus - Part 2",
+          "unlock_level": 80,
+          "start": [
+            1203.54,
+            952.118,
+            526.655,
+            -2.6370576607536393
+          ],
+          "start_source": "near:Mage-Lord Urom",
+          "bosses": [
+            {
+              "encounter_id": 532,
+              "heroic_encounter_id": 533,
+              "boss_entry": 27655,
+              "boss_name": "Mage-Lord Urom",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 534,
+              "heroic_encounter_id": 535,
+              "boss_entry": 27656,
+              "boss_name": "Ley-Guardian Eregos",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "the_steamvault",
+      "name": "The Steamvault",
+      "map_id": 545,
+      "normal_lfg_id": 147,
+      "heroic_lfg_id": 185,
+      "slices": [
+        {
+          "slice_key": "the_steamvault_s1",
+          "name": "The Steamvault",
+          "display_name": "The Steamvault",
+          "unlock_level": 67,
+          "start": [
+            -13.8425,
+            6.7542,
+            -4.2586,
+            0.0
+          ],
+          "start_source": "areatrigger:4364",
+          "bosses": [
+            {
+              "encounter_id": 314,
+              "heroic_encounter_id": 315,
+              "boss_entry": 17797,
+              "boss_name": "Hydromancer Thespia",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 316,
+              "heroic_encounter_id": 317,
+              "boss_entry": 17796,
+              "boss_name": "Mekgineer Steamrigger",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 318,
+              "heroic_encounter_id": 319,
+              "boss_entry": 17798,
+              "boss_name": "Warlord Kalithresh",
+              "boss_order": 3
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "trial_of_the_champion",
+      "name": "Trial of the Champion",
+      "map_id": 650,
+      "normal_lfg_id": 245,
+      "heroic_lfg_id": 249,
+      "slices": [
+        {
+          "slice_key": "trial_of_the_champion_s1",
+          "name": "Trial of the Champion",
+          "display_name": "Trial of the Champion",
+          "unlock_level": 80,
+          "start": [
+            805.227,
+            618.038,
+            412.393,
+            3.1456
+          ],
+          "start_source": "areatrigger:5505",
+          "bosses": [
+            {
+              "encounter_id": 334,
+              "heroic_encounter_id": 336,
+              "boss_entry": 0,
+              "boss_name": "Grand Champions",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 338,
+              "heroic_encounter_id": 339,
+              "boss_entry": 0,
+              "boss_name": "Argent Champion",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 340,
+              "heroic_encounter_id": 341,
+              "boss_entry": 0,
+              "boss_name": "The Black Knight",
+              "boss_order": 3
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "uldaman",
+      "name": "Uldaman",
+      "map_id": 70,
+      "normal_lfg_id": 22,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "uldaman_s1",
+          "name": "Excavation",
+          "display_name": "Uldaman - Excavation",
+          "unlock_level": 35,
+          "start": [
+            -226.8,
+            49.09,
+            -46.03,
+            1.39
+          ],
+          "start_source": "lfg_dungeon_template",
+          "bosses": [
+            {
+              "encounter_id": 547,
+              "heroic_encounter_id": 0,
+              "boss_entry": 6910,
+              "boss_name": "Revelosh",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 548,
+              "heroic_encounter_id": 0,
+              "boss_entry": 6906,
+              "boss_name": "The Lost Dwarves",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 549,
+              "heroic_encounter_id": 0,
+              "boss_entry": 7228,
+              "boss_name": "Ironaya",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "uldaman_s2",
+          "name": "Inner Sanctum",
+          "display_name": "Uldaman - Inner Sanctum",
+          "unlock_level": 38,
+          "start": [
+            -51.20494577502131,
+            226.97796371636667,
+            -48.3663,
+            -0.4212768300338266
+          ],
+          "start_source": "near:Ancient Stone Keeper",
+          "bosses": [
+            {
+              "encounter_id": 551,
+              "heroic_encounter_id": 0,
+              "boss_entry": 7206,
+              "boss_name": "Ancient Stone Keeper",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 552,
+              "heroic_encounter_id": 0,
+              "boss_entry": 7291,
+              "boss_name": "Galgann Firehammer",
+              "boss_order": 2
+            }
+          ]
+        },
+        {
+          "slice_key": "uldaman_s3",
+          "name": "Titan Chamber",
+          "display_name": "Uldaman - Titan Chamber",
+          "unlock_level": 41,
+          "start": [
+            40.1434,
+            445.185,
+            -40.965,
+            0.5481190644785885
+          ],
+          "start_source": "near:Grimlok",
+          "bosses": [
+            {
+              "encounter_id": 553,
+              "heroic_encounter_id": 0,
+              "boss_entry": 4854,
+              "boss_name": "Grimlok",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 554,
+              "heroic_encounter_id": 0,
+              "boss_entry": 2748,
+              "boss_name": "Archaedas",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "underbog",
+      "name": "Underbog",
+      "map_id": 546,
+      "normal_lfg_id": 146,
+      "heroic_lfg_id": 186,
+      "slices": [
+        {
+          "slice_key": "underbog_s1",
+          "name": "Part 1",
+          "display_name": "Underbog - Part 1",
+          "unlock_level": 61,
+          "start": [
+            9.71391,
+            -16.2008,
+            -2.75334,
+            5.57082
+          ],
+          "start_source": "areatrigger:4363",
+          "bosses": [
+            {
+              "encounter_id": 320,
+              "heroic_encounter_id": 321,
+              "boss_entry": 17770,
+              "boss_name": "Hungarfen",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 322,
+              "heroic_encounter_id": 323,
+              "boss_entry": 18105,
+              "boss_name": "Ghaz'an",
+              "boss_order": 2
+            }
+          ]
+        },
+        {
+          "slice_key": "underbog_s2",
+          "name": "Part 2",
+          "display_name": "Underbog - Part 2",
+          "unlock_level": 64,
+          "start": [
+            284.399671516901,
+            -135.19169341237418,
+            29.7033,
+            1.2674265967711968
+          ],
+          "start_source": "near:Swamplord Musel'ek",
+          "bosses": [
+            {
+              "encounter_id": 329,
+              "heroic_encounter_id": 330,
+              "boss_entry": 17826,
+              "boss_name": "Swamplord Musel'ek",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 331,
+              "heroic_encounter_id": 332,
+              "boss_entry": 17882,
+              "boss_name": "The Black Stalker",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "utgarde_keep",
+      "name": "Utgarde Keep",
+      "map_id": 574,
+      "normal_lfg_id": 202,
+      "heroic_lfg_id": 242,
+      "slices": [
+        {
+          "slice_key": "utgarde_keep_s1",
+          "name": "Utgarde Keep",
+          "display_name": "Utgarde Keep",
+          "unlock_level": 68,
+          "start": [
+            153.789,
+            -86.548,
+            12.551,
+            0.304
+          ],
+          "start_source": "areatrigger:4745",
+          "bosses": [
+            {
+              "encounter_id": 571,
+              "heroic_encounter_id": 572,
+              "boss_entry": 23953,
+              "boss_name": "Prince Keleseth",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 573,
+              "heroic_encounter_id": 574,
+              "boss_entry": 24201,
+              "boss_name": "Skarvold & Dalronn",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 575,
+              "heroic_encounter_id": 576,
+              "boss_entry": 23954,
+              "boss_name": "Ingvar the Plunderer",
+              "boss_order": 3
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "utgarde_pinnacle",
+      "name": "Utgarde Pinnacle",
+      "map_id": 575,
+      "normal_lfg_id": 203,
+      "heroic_lfg_id": 205,
+      "slices": [
+        {
+          "slice_key": "utgarde_pinnacle_s1",
+          "name": "Part 1",
+          "display_name": "Utgarde Pinnacle - Part 1",
+          "unlock_level": 77,
+          "start": [
+            584.117,
+            -327.974,
+            110.138,
+            3.122
+          ],
+          "start_source": "areatrigger:4747",
+          "bosses": [
+            {
+              "encounter_id": 577,
+              "heroic_encounter_id": 578,
+              "boss_entry": 26668,
+              "boss_name": "Svala Sorrowgrave",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 579,
+              "heroic_encounter_id": 580,
+              "boss_entry": 26687,
+              "boss_name": "Gortok Palehoof",
+              "boss_order": 2
+            }
+          ]
+        },
+        {
+          "slice_key": "utgarde_pinnacle_s2",
+          "name": "Part 2",
+          "display_name": "Utgarde Pinnacle - Part 2",
+          "unlock_level": 80,
+          "start": [
+            330.0,
+            -506.406,
+            104.434,
+            -0.07046684904106519
+          ],
+          "start_source": "near:Skadi the Ruthless",
+          "bosses": [
+            {
+              "encounter_id": 581,
+              "heroic_encounter_id": 582,
+              "boss_entry": 26693,
+              "boss_name": "Skadi the Ruthless",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 583,
+              "heroic_encounter_id": 584,
+              "boss_entry": 26861,
+              "boss_name": "King Ymiron",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "violet_hold",
+      "name": "Violet Hold",
+      "map_id": 608,
+      "normal_lfg_id": 220,
+      "heroic_lfg_id": 221,
+      "slices": [
+        {
+          "slice_key": "violet_hold_s1",
+          "name": "Violet Hold",
+          "display_name": "Violet Hold",
+          "unlock_level": 73,
+          "start": [
+            1808.82,
+            803.93,
+            44.364,
+            6.282
+          ],
+          "start_source": "areatrigger:5209",
+          "bosses": [
+            {
+              "encounter_id": 541,
+              "heroic_encounter_id": 542,
+              "boss_entry": 29315,
+              "boss_name": "First Prisoner",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 543,
+              "heroic_encounter_id": 544,
+              "boss_entry": 29316,
+              "boss_name": "Second Prisoner",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 545,
+              "heroic_encounter_id": 546,
+              "boss_entry": 31134,
+              "boss_name": "Cyanigosa",
+              "boss_order": 3
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "wailing_caverns",
+      "name": "Wailing Caverns",
+      "map_id": 43,
+      "normal_lfg_id": 1,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "wailing_caverns_s1",
+          "name": "Part 1",
+          "display_name": "Wailing Caverns - Part 1",
+          "unlock_level": 15,
+          "start": [
+            -163.49,
+            132.9,
+            -73.66,
+            5.83
+          ],
+          "start_source": "areatrigger:228",
+          "bosses": [
+            {
+              "encounter_id": 585,
+              "heroic_encounter_id": 0,
+              "boss_entry": 3671,
+              "boss_name": "Lady Anacondra",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 586,
+              "heroic_encounter_id": 0,
+              "boss_entry": 3669,
+              "boss_name": "Lord Cobrahn",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 587,
+              "heroic_encounter_id": 0,
+              "boss_entry": 3653,
+              "boss_name": "Kresh",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "wailing_caverns_s2",
+          "name": "Part 2",
+          "display_name": "Wailing Caverns - Part 2",
+          "unlock_level": 17,
+          "start": [
+            34.31799230229231,
+            -227.28710451100852,
+            -79.4989,
+            -1.3920308742769505
+          ],
+          "start_source": "near:Lord Pythas",
+          "bosses": [
+            {
+              "encounter_id": 588,
+              "heroic_encounter_id": 0,
+              "boss_entry": 3670,
+              "boss_name": "Lord Pythas",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 589,
+              "heroic_encounter_id": 0,
+              "boss_entry": 3674,
+              "boss_name": "Skum",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 590,
+              "heroic_encounter_id": 0,
+              "boss_entry": 3673,
+              "boss_name": "Lord Serpentis",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "wailing_caverns_s3",
+          "name": "Part 3",
+          "display_name": "Wailing Caverns - Part 3",
+          "unlock_level": 19,
+          "start": [
+            -102.589,
+            10.9208,
+            -30.5688,
+            0.7997092856274142
+          ],
+          "start_source": "near:Verdan the Everliving",
+          "bosses": [
+            {
+              "encounter_id": 591,
+              "heroic_encounter_id": 0,
+              "boss_entry": 5775,
+              "boss_name": "Verdan the Everliving",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 592,
+              "heroic_encounter_id": 0,
+              "boss_entry": 3654,
+              "boss_name": "Mutanus the Devourer",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    },
+    {
+      "layout_key": "zul_farrak",
+      "name": "Zul'Farrak",
+      "map_id": 209,
+      "normal_lfg_id": 24,
+      "heroic_lfg_id": 0,
+      "slices": [
+        {
+          "slice_key": "zul_farrak_s1",
+          "name": "Part 1",
+          "display_name": "Zul'Farrak - Part 1",
+          "unlock_level": 41,
+          "start": [
+            1213.52,
+            841.59,
+            8.93,
+            6.09
+          ],
+          "start_source": "areatrigger:924",
+          "bosses": [
+            {
+              "encounter_id": 593,
+              "heroic_encounter_id": 0,
+              "boss_entry": 7795,
+              "boss_name": "Hydromancer Velratha",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 594,
+              "heroic_encounter_id": 0,
+              "boss_entry": 7273,
+              "boss_name": "Ghaz'rilla",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 595,
+              "heroic_encounter_id": 0,
+              "boss_entry": 8127,
+              "boss_name": "Antu'sul",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "zul_farrak_s2",
+          "name": "Part 2",
+          "display_name": "Zul'Farrak - Part 2",
+          "unlock_level": 43,
+          "start": [
+            1767.67,
+            850.924,
+            8.8832,
+            0.7021311927947274
+          ],
+          "start_source": "near:Theka the Martyr",
+          "bosses": [
+            {
+              "encounter_id": 596,
+              "heroic_encounter_id": 0,
+              "boss_entry": 7272,
+              "boss_name": "Theka the Martyr",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 597,
+              "heroic_encounter_id": 0,
+              "boss_entry": 7271,
+              "boss_name": "Witch Doctor Zum'rah",
+              "boss_order": 2
+            },
+            {
+              "encounter_id": 598,
+              "heroic_encounter_id": 0,
+              "boss_entry": 7796,
+              "boss_name": "Nekrum Gutchewer",
+              "boss_order": 3
+            }
+          ]
+        },
+        {
+          "slice_key": "zul_farrak_s3",
+          "name": "Part 3",
+          "display_name": "Zul'Farrak - Part 3",
+          "unlock_level": 45,
+          "start": [
+            1741.4796844705027,
+            1017.2560067749016,
+            54.9102,
+            3.1348788013584397
+          ],
+          "start_source": "near:Chief Ukorz Sandscalp",
+          "bosses": [
+            {
+              "encounter_id": 599,
+              "heroic_encounter_id": 0,
+              "boss_entry": 7275,
+              "boss_name": "Shadowpriest Sezz'ziz",
+              "boss_order": 1
+            },
+            {
+              "encounter_id": 600,
+              "heroic_encounter_id": 0,
+              "boss_entry": 7267,
+              "boss_name": "Chief Ukorz Sandscalp",
+              "boss_order": 2
+            }
+          ]
+        }
+      ],
+      "heroic_optional": []
+    }
+  ]
+}

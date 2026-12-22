@@ -50,6 +50,38 @@ DungeonMaps.LootScalingEnable = 1
 DungeonMaps.BossSatchelEnable = 1
 
 #
+#    DungeonMaps.QualityEffectsEnable
+#        Apply the map quality multipliers: creature health/damage, creature
+#        affix chance, loot quantity/quality, gold and kill experience.
+#        Default: 1
+#
+DungeonMaps.QualityEffectsEnable = 1
+
+#
+#    DungeonMaps.MapDropEnable
+#        Allow hostile world and dungeon creatures to drop dungeon map items.
+#        Default: 1
+#
+DungeonMaps.MapDropEnable = 1
+
+#
+#    DungeonMaps.MapDropNormalChance / MapDropEliteChance / MapDropBossChance
+#        Percent chance for a normal creature, elite, or dungeon/world boss to
+#        drop a dungeon map. Defaults: 0.5 / 2.0 / 10.0.
+#
+DungeonMaps.MapDropNormalChance = 0.5
+DungeonMaps.MapDropEliteChance = 2.0
+DungeonMaps.MapDropBossChance = 10.0
+
+#
+#    DungeonMaps.CompletionRewardEnable
+#        Award the map owner one random unlocked dungeon map when a slice's
+#        required encounters are all defeated. The reward is at least Uncommon.
+#        Default: 1
+#
+DungeonMaps.CompletionRewardEnable = 1
+
+#
 #    DungeonMaps.Debug
 #        1 = write module debug lines.
 #        Default: 0

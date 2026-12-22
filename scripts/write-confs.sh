@@ -93,6 +93,12 @@ DUNGEON_MAPS_CONF_DEFAULTS=(
     "DungeonMaps.ScalingEnable=1"
     "DungeonMaps.LootScalingEnable=1"
     "DungeonMaps.BossSatchelEnable=1"
+    "DungeonMaps.QualityEffectsEnable=1"
+    "DungeonMaps.MapDropEnable=1"
+    "DungeonMaps.MapDropNormalChance=0.5"
+    "DungeonMaps.MapDropEliteChance=2.0"
+    "DungeonMaps.MapDropBossChance=10.0"
+    "DungeonMaps.CompletionRewardEnable=1"
     "DungeonMaps.Debug=0"
 )
 # mod-hunter-killer's conf keys with the values its shipped .dist carries.
@@ -333,9 +339,15 @@ faction_invasion_value_ok() {   # faction_invasion_value_ok KEY VALUE - true whe
 
 dungeon_maps_value_ok() {   # dungeon_maps_value_ok KEY VALUE - true when VALUE is one the module accepts
     local key="$1" val="$2"
+    case "$key" in
+        DungeonMaps.MapDropNormalChance|DungeonMaps.MapDropEliteChance|DungeonMaps.MapDropBossChance)
+            [[ "$val" =~ ^[0-9]+(\.[0-9]+)?$ ]] || return 1
+            awk -v v="$val" 'BEGIN { exit !(v >= 0 && v <= 100) }'
+            return $? ;;
+    esac
     case "$val" in ''|*[!0-9]*) return 1 ;; esac
     case "$key" in
-        DungeonMaps.Enable|DungeonMaps.Debug|DungeonMaps.ScalingEnable|DungeonMaps.LootScalingEnable|DungeonMaps.BossSatchelEnable)
+        DungeonMaps.Enable|DungeonMaps.Debug|DungeonMaps.ScalingEnable|DungeonMaps.LootScalingEnable|DungeonMaps.BossSatchelEnable|DungeonMaps.QualityEffectsEnable|DungeonMaps.MapDropEnable|DungeonMaps.CompletionRewardEnable)
             [ "$val" -eq 0 ] || [ "$val" -eq 1 ] ;;
         DungeonMaps.ReturnItemEntry)
             [ "$val" -ge 1 ] && [ "$val" -le 10000000 ] ;;

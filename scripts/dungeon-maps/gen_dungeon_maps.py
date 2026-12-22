@@ -1,32 +1,40 @@
 #!/usr/bin/env python3
-"""Generate mod-dungeon-maps' level-bracket item pools from the pinned core dumps.
+"""Generate mod-dungeon-maps' catalog SQL and level-bracket loot pools.
 
-The pools reuse the same base reference-loot selection as the loot-bag
-generator, but keep the item ids in the module's own table so dungeon-map loot
-replacement does not depend on a global loot template being referenced.
+The dungeon catalog is built from the committed ``dungeon_maps_catalog.json``
+(see ``build_catalog.py``); the gear pools come from the pinned core's base
+world dumps.  The generated SQL files are committed because the realm applies
+them without Python.
 
 Run from the repository root::
 
     python3 scripts/dungeon-maps/gen_dungeon_maps.py --core ../azerothcore-wotlk
 
-``--check`` regenerates in memory and fails if the committed SQL differs.
+``--check`` regenerates in memory and fails if any committed SQL file differs.
+Pass ``--addon-out`` to also write/check the launcher's ``DungeonMaps_Data.lua``.
 """
 
 from __future__ import annotations
 
 import argparse
 import difflib
+import json
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_CORE = REPO.parent / "azerothcore-wotlk"
-DEFAULT_OUT = REPO / "modules" / "mod-dungeon-maps" / "data" / "sql" / "world" / "base" / "dungeon_maps_60_loot_pool.sql"
+DEFAULT_CATALOG = Path(__file__).resolve().parent / "dungeon_maps_catalog.json"
+DEFAULT_OUT_DIR = REPO / "modules" / "mod-dungeon-maps" / "data" / "sql" / "world" / "base"
 
 sys.path.insert(0, str(REPO / "scripts" / "loot-bags"))
 from gen_loot_bags import BRACKETS, build_pools, pools_for_bracket  # noqa: E402
 
 QUALITIES = ("common", "uncommon", "rare", "epic")
+QUALITY_LABELS = ("Common", "Uncommon", "Rare", "Epic")
+ITEM_ENTRY_BASE = 92000
+RETURN_ITEM_ENTRY = 92001
+ITEM_ENTRY_DELETE_TO = 92999
 
 
 def sql_literal(value) -> str:
@@ -35,7 +43,332 @@ def sql_literal(value) -> str:
     return str(value)
 
 
-def generate(core: Path) -> tuple[str, int]:
+def float_literal(value: float) -> str:
+    return f"{float(value):.4f}"
+
+
+def lua_string(value: str) -> str:
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def load_catalog(path: Path) -> dict:
+    if not path.is_file():
+        raise SystemExit(f"{path} is missing; run scripts/dungeon-maps/build_catalog.py first")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def build_items(catalog: dict) -> list[dict]:
+    layouts = {layout["layout_key"]: layout for layout in catalog["layouts"]}
+    items = []
+    next_entry = ITEM_ENTRY_BASE
+
+    def allocate() -> int:
+        nonlocal next_entry
+        if next_entry == RETURN_ITEM_ENTRY:
+            next_entry += 1
+        entry = next_entry
+        next_entry += 1
+        return entry
+
+    for dungeon in catalog["dungeons"]:
+        layout = layouts[dungeon["layout_key"]]
+        heroic_suffix = " (Heroic)" if dungeon["difficulty"] else ""
+        for slice_def in layout["slices"]:
+            display = slice_def["display_name"] + heroic_suffix
+            unlock = max(dungeon["unlock_level"], slice_def["unlock_level"])
+            for quality in range(len(QUALITIES)):
+                entry = allocate()
+                items.append(
+                    {
+                        "item_entry": entry,
+                        "dungeon_key": dungeon["dungeon_key"],
+                        "slice_key": slice_def["slice_key"],
+                        "quality": quality,
+                        "quality_label": QUALITY_LABELS[quality],
+                        "unlock_level": unlock,
+                        "name": f"Dungeon Map: {display}",
+                        "description": f"Opens a fresh instance of {display} for the party.",
+                        "extra_lines": [
+                            f"Quality: {QUALITY_LABELS[quality]}",
+                            f"Requires level {unlock}",
+                        ],
+                        "is_return": False,
+                    }
+                )
+
+    items.append(
+        {
+            "item_entry": RETURN_ITEM_ENTRY,
+            "dungeon_key": "",
+            "slice_key": "",
+            "quality": 0,
+            "quality_label": "Common",
+            "unlock_level": 1,
+            "name": "Return to Original Location",
+            "description": "Returns you to the location stored when your dungeon map was used.",
+            "extra_lines": [],
+            "is_return": True,
+        }
+    )
+    items.sort(key=lambda item: item["item_entry"])
+
+    expected = list(range(ITEM_ENTRY_BASE, ITEM_ENTRY_BASE + len(items)))
+    actual = [item["item_entry"] for item in items]
+    if actual != expected:
+        raise SystemExit(f"dungeon-map item entries are not contiguous: {actual[:3]}..{actual[-3:]}")
+    if items[0]["item_entry"] != ITEM_ENTRY_BASE or items[1]["item_entry"] != RETURN_ITEM_ENTRY:
+        raise SystemExit("dungeon-map item block must start at 92000 with the return item at 92001")
+    return items
+
+
+def generate_dungeons(catalog: dict) -> str:
+    lines = [
+        "-- mod-dungeon-maps: LFG dungeon entries.",
+        "-- Generated by scripts/dungeon-maps/gen_dungeon_maps.py from dungeon_maps_catalog.json.",
+        "-- Do not edit by hand; change the catalog builder and regenerate.",
+        "",
+        "DELETE FROM `mod_dungeon_maps_dungeon`;",
+        "",
+        "INSERT INTO `mod_dungeon_maps_dungeon`",
+        "    (`dungeon_key`, `lfg_dungeon_id`, `layout_key`, `name`, `map_id`, `difficulty`, `unlock_level`, `reference_level`, `enabled`)",
+        "VALUES",
+    ]
+    rows = []
+    for dungeon in catalog["dungeons"]:
+        rows.append(
+            "("
+            + ", ".join(
+                [
+                    sql_literal(dungeon["dungeon_key"]),
+                    str(dungeon["lfg_dungeon_id"]),
+                    sql_literal(dungeon["layout_key"]),
+                    sql_literal(dungeon["name"]),
+                    str(dungeon["map_id"]),
+                    str(dungeon["difficulty"]),
+                    str(dungeon["unlock_level"]),
+                    str(dungeon["reference_level"]),
+                    str(dungeon.get("enabled", 1)),
+                ]
+            )
+            + ")"
+        )
+    lines.append(",\n".join(rows) + ";")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def generate_slices(catalog: dict) -> str:
+    slice_rows = []
+    boss_rows = []
+    for layout in catalog["layouts"]:
+        for slice_def in layout["slices"]:
+            x, y, z, o = slice_def["start"]
+            slice_rows.append(
+                "("
+                + ", ".join(
+                    [
+                        sql_literal(slice_def["slice_key"]),
+                        sql_literal(layout["layout_key"]),
+                        sql_literal(slice_def["display_name"]),
+                        float_literal(x),
+                        float_literal(y),
+                        float_literal(z),
+                        float_literal(o),
+                        str(slice_def["unlock_level"]),
+                        "1",
+                    ]
+                )
+                + ")"
+            )
+            for boss in slice_def["bosses"]:
+                boss_rows.append(
+                    "("
+                    + ", ".join(
+                        [
+                            sql_literal(slice_def["slice_key"]),
+                            str(boss["encounter_id"]),
+                            str(boss.get("heroic_encounter_id", 0)),
+                            str(boss.get("boss_entry", 0)),
+                            sql_literal(boss["boss_name"]),
+                            str(boss["boss_order"]),
+                        ]
+                    )
+                    + ")"
+                )
+
+    lines = [
+        "-- mod-dungeon-maps: dungeon slices and required encounters.",
+        "-- Generated by scripts/dungeon-maps/gen_dungeon_maps.py from dungeon_maps_catalog.json.",
+        "-- Do not edit by hand; change the catalog builder and regenerate.",
+        "",
+        "DELETE FROM `mod_dungeon_maps_slice_boss`;",
+        "DELETE FROM `mod_dungeon_maps_slice`;",
+        "",
+        "INSERT INTO `mod_dungeon_maps_slice`",
+        "    (`slice_key`, `layout_key`, `name`, `start_x`, `start_y`, `start_z`, `start_o`, `unlock_level`, `enabled`)",
+        "VALUES",
+        ",\n".join(slice_rows) + ";",
+        "",
+        "INSERT INTO `mod_dungeon_maps_slice_boss`",
+        "    (`slice_key`, `encounter_id`, `heroic_encounter_id`, `boss_entry`, `boss_name`, `boss_order`)",
+        "VALUES",
+        ",\n".join(boss_rows) + ";",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def generate_item_catalog(items: list[dict]) -> str:
+    rows = [
+        "("
+        + ", ".join(
+            [
+                str(item["item_entry"]),
+                sql_literal(item["dungeon_key"]),
+                sql_literal(item["slice_key"]),
+                str(item["quality"]),
+            ]
+        )
+        + ")"
+        for item in items
+        if not item["is_return"]
+    ]
+    lines = [
+        "-- mod-dungeon-maps: item-entry to dungeon/slice/quality map.",
+        "-- Generated by scripts/dungeon-maps/gen_dungeon_maps.py from dungeon_maps_catalog.json.",
+        "-- Do not edit by hand; change the catalog builder and regenerate.",
+        "",
+        "DELETE FROM `mod_dungeon_maps_item`;",
+        "",
+        "INSERT INTO `mod_dungeon_maps_item` (`item_entry`, `dungeon_key`, `slice_key`, `quality`)",
+        "VALUES",
+        ",\n".join(rows) + ";",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def generate_item_templates(items: list[dict]) -> str:
+    lines = [
+        "-- mod-dungeon-maps: custom item templates for dungeon-map items and the return item.",
+        "-- Generated by scripts/dungeon-maps/gen_dungeon_maps.py from dungeon_maps_catalog.json.",
+        "-- Do not edit by hand; change the catalog builder and regenerate.",
+        "--",
+        "-- Every map and return item uses duplicate stock spell 54318 (Hearthstone cast",
+        "-- bar and visual 220, dummy effect, no category cooldown).",
+        "-- `spell_dungeon_maps_item_cast` is bound to 54318 in spell_script_names and",
+        "-- runs only when the cast item is one of these rows; stock Hearthstone spell",
+        "-- 8690 is untouched. `spellcharges_1 = 0` means the spell does not consume the",
+        "-- item, so the module consumes exactly one item only after its own validation",
+        "-- and state change succeeds.",
+        "",
+        f"DELETE FROM `item_template` WHERE `entry` BETWEEN {ITEM_ENTRY_BASE} AND {ITEM_ENTRY_DELETE_TO};",
+        "",
+        "INSERT INTO `item_template`",
+        "    (`entry`, `class`, `subclass`, `name`, `displayid`, `Quality`, `Flags`, `FlagsExtra`,",
+        "     `BuyCount`, `BuyPrice`, `SellPrice`, `InventoryType`, `AllowableClass`, `AllowableRace`,",
+        "     `ItemLevel`, `RequiredLevel`, `maxcount`, `stackable`, `ContainerSlots`, `bonding`,",
+        "     `description`, `Material`, `sheath`, `spellid_1`, `spelltrigger_1`, `spellcharges_1`,",
+        "     `spellcooldown_1`, `spellcategory_1`, `spellcategorycooldown_1`, `ScriptName`,",
+        "     `minMoneyLoot`, `maxMoneyLoot`, `flagsCustom`, `VerifiedBuild`)",
+        "VALUES",
+    ]
+    rows = []
+    for item in items:
+        if item["is_return"]:
+            display_id = 6418
+            item_quality = 1
+            item_level = 1
+            required_level = 0
+            script = "item_dungeon_maps_return"
+            description = item["description"]
+            maxcount = 1
+            stackable = 0
+        else:
+            display_id = 33399
+            item_quality = item["quality"] + 1
+            item_level = max(1, item["unlock_level"])
+            required_level = item["unlock_level"]
+            script = "item_dungeon_maps_map"
+            description = item["description"]
+            maxcount = 0
+            stackable = 20
+        rows.append(
+            "    ("
+            + ", ".join(
+                [
+                    str(item["item_entry"]),
+                    "15",
+                    "0",
+                    sql_literal(item["name"]),
+                    str(display_id),
+                    str(item_quality),
+                    "64",
+                    "0",
+                    "1",
+                    "0",
+                    "0",
+                    "0",
+                    "-1",
+                    "-1",
+                    str(item_level),
+                    str(required_level),
+                    str(maxcount),
+                    str(stackable),
+                    "0",
+                    "0" if not item["is_return"] else "1",
+                    sql_literal(description),
+                    "0",
+                    "0",
+                    "54318",
+                    "0",
+                    "0",
+                    "0",
+                    "0",
+                    "0",
+                    sql_literal(script),
+                    "0",
+                    "0",
+                    "0",
+                    "12340",
+                ]
+            )
+            + ")"
+        )
+    lines.append(",\n".join(rows) + ";")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def generate_addon_data(items: list[dict]) -> str:
+    lines = [
+        "-- DungeonMaps data: the static tooltip text for the custom map items.",
+        "-- Generated by scripts/dungeon-maps/gen_dungeon_maps.py from dungeon_maps_catalog.json.",
+        "-- Do not edit by hand; change the catalog builder and regenerate.",
+        "",
+        "DungeonMapsData = {",
+        "    items = {",
+    ]
+    for item in items:
+        lines.append(f"        [{item['item_entry']}] = {{")
+        lines.append(f"            name = {lua_string(item['name'])},")
+        lines.append(
+            f"            use = {lua_string('Use: Return to Original Location' if item['is_return'] else 'Use: Dungeon Map')},"
+        )
+        lines.append(f"            description = {lua_string(item['description'])},")
+        if item["extra_lines"]:
+            lines.append("            extraLines = {")
+            for line in item["extra_lines"]:
+                lines.append(f"                {lua_string(line)},")
+            lines.append("            },")
+        else:
+            lines.append("            extraLines = {},")
+        lines.append("        },")
+    lines.extend(["    },", "}", ""])
+    return "\n".join(lines)
+
+
+def generate_loot_pools(core: Path) -> tuple[str, int]:
     _items, pools = build_pools(core / "data" / "sql" / "base" / "db_world")
     rows: list[list] = []
     for bracket, (lo, hi) in enumerate(BRACKETS, start=1):
@@ -63,38 +396,64 @@ def generate(core: Path) -> tuple[str, int]:
     return "\n".join(lines), len(rows)
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--core", type=Path, default=DEFAULT_CORE, help="Pinned core checkout")
-    parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="Generated SQL file")
-    parser.add_argument("--check", action="store_true", help="Verify the committed SQL is up to date")
-    args = parser.parse_args(argv)
-
-    content, count = generate(args.core.resolve())
-
-    if args.check:
+def write_or_check(path: Path, content: str, check: bool) -> bool:
+    if check:
         try:
-            existing = args.out.read_text(encoding="utf-8")
+            existing = path.read_text(encoding="utf-8")
         except FileNotFoundError:
-            print(f"FAIL: {args.out} does not exist", file=sys.stderr)
-            return 1
+            print(f"FAIL: {path} does not exist", file=sys.stderr)
+            return False
         if existing != content:
             diff = difflib.unified_diff(
                 existing.splitlines(keepends=True),
                 content.splitlines(keepends=True),
-                fromfile=str(args.out),
+                fromfile=str(path),
                 tofile="generated",
             )
             sys.stdout.writelines(diff)
-            print(f"FAIL: {args.out} is out of date", file=sys.stderr)
-            return 1
-        print(f"OK: {args.out} is up to date")
-        return 0
+            print(f"FAIL: {path} is out of date", file=sys.stderr)
+            return False
+        print(f"OK: {path} is up to date")
+        return True
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+    print(f"wrote {path}")
+    return True
 
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(content, encoding="utf-8")
-    print(f"wrote {count} pool items to {args.out}")
-    return 0
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--core", type=Path, default=DEFAULT_CORE, help="Pinned core checkout")
+    parser.add_argument("--catalog", type=Path, default=DEFAULT_CATALOG, help="Committed dungeon catalog JSON")
+    parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR, help="Module world SQL output directory")
+    parser.add_argument("--addon-out", type=Path, help="Optional DungeonMaps_Data.lua output path")
+    parser.add_argument("--check", action="store_true", help="Verify committed generated files are up to date")
+    args = parser.parse_args(argv)
+
+    catalog = load_catalog(args.catalog.resolve())
+    items = build_items(catalog)
+    outputs = {
+        args.out_dir / "dungeon_maps_20_dungeons.sql": generate_dungeons(catalog),
+        args.out_dir / "dungeon_maps_25_slices.sql": generate_slices(catalog),
+        args.out_dir / "dungeon_maps_27_items.sql": generate_item_catalog(items),
+        args.out_dir / "dungeon_maps_30_items.sql": generate_item_templates(items),
+    }
+    loot_sql, _count = generate_loot_pools(args.core.resolve())
+    outputs[args.out_dir / "dungeon_maps_60_loot_pool.sql"] = loot_sql
+
+    if args.addon_out:
+        outputs[args.addon_out.resolve()] = generate_addon_data(items)
+
+    ok = True
+    for path, content in outputs.items():
+        ok = write_or_check(path, content, args.check) and ok
+
+    print(
+        f"{len(catalog['dungeons'])} dungeon entries, "
+        f"{sum(len(layout['slices']) for layout in catalog['layouts'])} slices, "
+        f"{len(items)} custom items"
+    )
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

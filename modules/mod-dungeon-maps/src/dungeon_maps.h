@@ -1,9 +1,10 @@
 /*
  * mod-dungeon-maps - shared declarations.
  *
- * Item-keyed dungeon definitions, fresh instance creation, party entry,
- * party/role-aware creature scaling, level-appropriate loot replacement, and
- * required-boss tracking with per-boss satchel rewards.
+ * LFG-entry-keyed dungeon definitions, layout slices, quality tiers, fresh
+ * instance creation, party entry, per-player return items, party/role-aware
+ * and quality-aware creature scaling, level-appropriate loot replacement,
+ * encounter-based required-boss tracking, map drops and completion rewards.
  */
 
 #ifndef MOD_DUNGEON_MAPS_H
@@ -18,6 +19,7 @@ class Loot;
 class LootStore;
 class Map;
 class Player;
+class Unit;
 struct CreatureStatScale;
 
 namespace DungeonMaps
@@ -29,27 +31,63 @@ namespace DungeonMaps
 
     struct Config
     {
-        bool Enable              = true;
-        uint32_t ReturnItemEntry = 92001;
-        bool ScalingEnable       = true;
-        bool LootScalingEnable   = true;
-        bool BossSatchelEnable   = true;
-        bool Debug               = false;
+        bool Enable                   = true;
+        uint32_t ReturnItemEntry      = 92001;
+        bool ScalingEnable            = true;
+        bool LootScalingEnable        = true;
+        bool BossSatchelEnable        = true;
+        bool QualityEffectsEnable     = true;
+        bool MapDropEnable            = true;
+        float MapDropNormalChance     = 0.5f;
+        float MapDropEliteChance      = 2.0f;
+        float MapDropBossChance       = 10.0f;
+        bool CompletionRewardEnable   = true;
+        bool Debug                    = false;
+    };
+
+    struct SliceBoss
+    {
+        uint32_t EncounterId       = 0;
+        uint32_t HeroicEncounterId = 0;
+        uint32_t BossEntry         = 0;
+        std::string BossName;
+        uint8_t Order              = 0;
+    };
+
+    struct Slice
+    {
+        std::string Key;
+        std::string LayoutKey;
+        std::string Name;
+        float StartX             = 0.0f;
+        float StartY             = 0.0f;
+        float StartZ             = 0.0f;
+        float StartO             = 0.0f;
+        uint8_t UnlockLevel      = 1;
+        bool Enabled             = false;
+        std::vector<SliceBoss> Bosses;
     };
 
     struct Dungeon
     {
         std::string Key;
+        uint32_t LfgDungeonId    = 0;
+        std::string LayoutKey;
         std::string Name;
-        uint32_t ItemEntry       = 0;
         uint32_t MapId           = 0;
-        float EntranceX         = 0.0f;
-        float EntranceY         = 0.0f;
-        float EntranceZ         = 0.0f;
-        float EntranceO         = 0.0f;
-        uint8_t ReferenceLevel  = 0;
-        bool Enabled            = false;
-        std::vector<uint32_t> Bosses;
+        uint8_t Difficulty       = 0;
+        uint8_t UnlockLevel      = 1;
+        uint8_t ReferenceLevel   = 1;
+        bool Enabled             = false;
+    };
+
+    struct Item
+    {
+        uint32_t ItemEntry       = 0;
+        std::string DungeonKey;
+        std::string SliceKey;
+        uint8_t Quality          = 0;
+        uint8_t UnlockLevel      = 1;
     };
 
     Config& GetConfig();
@@ -58,12 +96,16 @@ namespace DungeonMaps
     void LoadLootPools();
     void EnsureSchema();
     Dungeon const* FindDungeon(std::string const& key);
-    Dungeon const* FindDungeonByItem(uint32_t itemEntry);
+    Slice const* FindSlice(std::string const& key);
+    Item const* FindItem(uint32_t itemEntry);
 
     void OnDestroyMap(Map* map);
     void OnCreatureCalculateStatScale(Creature* creature, CreatureStatScale& scale);
     void OnAfterLootTemplateProcess(Loot* loot, LootStore const& store, Player* lootOwner);
-    void OnPlayerCreatureKillCredit(Player* player, Creature* killed);
+    void OnBeforeSendLoot(Player* player, Loot* loot);
+    void OnCreatureLootReset(Creature* creature);
+    void OnEncounterCompleted(Map* map, uint32_t encounterId);
+    void OnPlayerGiveXP(Player* player, uint32_t& amount, Unit* victim, uint8_t xpSource);
 }
 
 #endif // MOD_DUNGEON_MAPS_H

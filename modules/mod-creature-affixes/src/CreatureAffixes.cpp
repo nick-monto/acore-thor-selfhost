@@ -167,6 +167,19 @@ namespace CreatureAffixes
                  _settings.dropChancePerModifier * 100.0f);
     }
 
+    void Manager::SetInstanceRollMultiplier(uint32 mapId, uint32 instanceId, float multiplier)
+    {
+        multiplier = std::clamp(multiplier, 0.0f, 10.0f);
+        std::lock_guard<std::mutex> lock(_mutex);
+        _instanceRollMultipliers[{mapId, instanceId}] = multiplier;
+    }
+
+    void Manager::ClearInstanceRollMultiplier(uint32 mapId, uint32 instanceId)
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        _instanceRollMultipliers.erase({mapId, instanceId});
+    }
+
     void Manager::LoadModifiers()
     {
         std::vector<Modifier> loaded;
@@ -393,9 +406,10 @@ namespace CreatureAffixes
         return map && !map->IsDungeon() && !map->IsBattlegroundOrArena();
     }
 
-    bool Manager::RollPrefix(State& state) const
+    bool Manager::RollPrefix(State& state, float chanceMultiplier) const
     {
-        if (frand(0.0f, 100.0f) >= _settings.prefixChance)
+        float const chance = std::clamp(_settings.prefixChance * chanceMultiplier, 0.0f, 100.0f);
+        if (frand(0.0f, 100.0f) >= chance)
             return false;
 
         uint32 total = 0;
@@ -422,9 +436,10 @@ namespace CreatureAffixes
         return false;
     }
 
-    bool Manager::RollAffix(State& state) const
+    bool Manager::RollAffix(State& state, float chanceMultiplier) const
     {
-        if (frand(0.0f, 100.0f) >= _settings.affixChance)
+        float const chance = std::clamp(_settings.affixChance * chanceMultiplier, 0.0f, 100.0f);
+        if (frand(0.0f, 100.0f) >= chance)
             return false;
 
         uint32 total = 0;
@@ -535,8 +550,17 @@ namespace CreatureAffixes
         state.baseMaxHealth = creature->GetMaxHealth();
         state.selectLevelApplied = true;
 
-        bool hasPrefix = RollPrefix(state);
-        bool hasAffix = RollAffix(state);
+        float rollMultiplier = 1.0f;
+        if (Map const* map = creature->GetMap())
+        {
+            std::lock_guard<std::mutex> lock(_mutex);
+            auto const it = _instanceRollMultipliers.find({map->GetId(), map->GetInstanceId()});
+            if (it != _instanceRollMultipliers.end())
+                rollMultiplier = it->second;
+        }
+
+        bool hasPrefix = RollPrefix(state, rollMultiplier);
+        bool hasAffix = RollAffix(state, rollMultiplier);
         if (_settings.maxCombinedInfluence && hasPrefix && hasAffix)
         {
             Modifier const* prefix = PrefixAt(state.prefix);
