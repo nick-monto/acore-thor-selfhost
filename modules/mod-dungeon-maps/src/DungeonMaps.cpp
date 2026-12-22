@@ -602,6 +602,11 @@ namespace
         CreatureAffixes::Manager::instance().SetInstanceRollMultiplier(
             run.MapId, run.InstanceId, affixMultiplier);
 
+        LOG_INFO("module",
+                 "mod-dungeon-maps: registered run {} slice {} map {} instance {} level {} party {}",
+                 run.Key, run.SliceKey, run.MapId, run.InstanceId,
+                 uint32(run.EffectiveLevel), uint32(run.PartySize));
+
         std::lock_guard<std::mutex> lock(_runsMutex);
         _runs[{run.MapId, run.InstanceId}] = std::move(run);
     }
@@ -918,6 +923,64 @@ namespace
 
         SendAddon(player, "role");
         Notify(player, "Choose your role for the dungeon map.");
+    }
+
+    std::string BuildTrackerPayload(DungeonRun const& run)
+    {
+        DungeonMaps::Dungeon const* dungeon = DungeonMaps::FindDungeon(run.Key);
+        DungeonMaps::Slice const* slice = DungeonMaps::FindSlice(run.SliceKey);
+        if (!dungeon || !slice)
+            return {};
+
+        std::string title = dungeon->Name;
+        if (!slice->Name.empty() && slice->Name != dungeon->Name)
+            title += " - " + slice->Name;
+
+        uint32 total = 0;
+        uint32 done = 0;
+        std::string bosses;
+        for (DungeonMaps::SliceBoss const& boss : slice->Bosses)
+        {
+            uint32 const encounterId = dungeon->Difficulty && boss.HeroicEncounterId
+                ? boss.HeroicEncounterId : boss.EncounterId;
+            if (!encounterId)
+                continue;
+
+            ++total;
+            bool const defeated = run.DefeatedEncounters.count(encounterId) != 0;
+            if (defeated)
+                ++done;
+            bosses += "\t" + boss.BossName + "|" + (defeated ? "1" : "0");
+        }
+
+        return "tracker\t" + title + "\t" + std::to_string(done) + "/" +
+               std::to_string(total) + bosses;
+    }
+
+    void SendTracker(Player* player, Map* map, DungeonRun const& run)
+    {
+        if (!player || !map)
+            return;
+
+        std::string const payload = BuildTrackerPayload(run);
+        if (!payload.empty())
+            SendAddon(player, payload);
+    }
+
+    void SendTrackerToRun(Map* map, DungeonRun const& run)
+    {
+        if (!map)
+            return;
+
+        for (MapReference const& ref : map->GetPlayers())
+        {
+            Player* member = ref.GetSource();
+            if (!member || !member->IsInWorld() ||
+                member->GetInstanceId() != run.InstanceId ||
+                !run.PartyGuids.count(member->GetGUID().GetCounter()))
+                continue;
+            SendTracker(member, map, run);
+        }
     }
 
     std::vector<ObjectGuid> PruneExpiredRoleSelections()
@@ -1450,6 +1513,7 @@ namespace
             return false;
         }
 
+        SendAddon(player, "tracker_clear");
         Notify(player, "Returned to your original location.");
         if (DungeonMaps::GetConfig().Debug)
         {
@@ -1609,6 +1673,11 @@ namespace
         void OnPlayerGiveXP(Player* player, uint32& amount, Unit* victim, uint8 xpSource) override
         {
             DungeonMaps::OnPlayerGiveXP(player, amount, victim, xpSource);
+        }
+
+        void OnPlayerMapChanged(Player* player) override
+        {
+            DungeonMaps::OnPlayerMapChanged(player);
         }
     };
 
@@ -1792,19 +1861,59 @@ namespace DungeonMaps
         UnregisterRun(map->GetId(), map->GetInstanceId());
     }
 
+    void OnPlayerMapChanged(Player* player)
+    {
+        if (!player)
+            return;
+
+        Map* map = player->FindMap();
+        if (!map || !map->IsDungeon())
+        {
+            SendAddon(player, "tracker_clear");
+            return;
+        }
+
+        DungeonRun run;
+        if (!GetRun(map->GetId(), map->GetInstanceId(), run) ||
+            !run.PartyGuids.count(player->GetGUID().GetCounter()))
+        {
+            SendAddon(player, "tracker_clear");
+            return;
+        }
+
+        SendTracker(player, map, run);
+    }
+
     void OnCreatureCalculateStatScale(Creature* creature, CreatureStatScale& scale)
     {
         if (!_config.Enable || !_config.ScalingEnable || !creature ||
             creature->IsPet() || creature->IsGuardian() || creature->IsTotem())
             return;
 
-        Map* map = creature->FindMap();
-        if (!map || !map->IsDungeon() || !creature->IsHostileToPlayers())
+        uint32 const mapId = creature->GetMapId();
+        uint32 const instanceId = creature->GetInstanceId();
+        MapEntry const* mapEntry = sMapStore.LookupEntry(mapId);
+        if (!mapEntry || !mapEntry->IsDungeon() || !creature->IsHostileToPlayers())
+        {
+            if (_config.Debug)
+                LOG_DEBUG("module",
+                          "mod-dungeon-maps: skip scale for {} (entry {}) map {} instance {} dungeon {} hostile {}",
+                          creature->GetName(), creature->GetEntry(), mapId, instanceId,
+                          mapEntry && mapEntry->IsDungeon() ? "yes" : "no",
+                          creature->IsHostileToPlayers() ? "yes" : "no");
             return;
+        }
 
         DungeonRun run;
-        if (!GetRun(map->GetId(), map->GetInstanceId(), run) || !run.EffectiveLevel)
+        if (!GetRun(mapId, instanceId, run) || !run.EffectiveLevel)
+        {
+            if (_config.Debug)
+                LOG_DEBUG("module",
+                          "mod-dungeon-maps: no run for creature {} (entry {}) map {} instance {} hostile {}",
+                          creature->GetName(), creature->GetEntry(), mapId, instanceId,
+                          creature->IsHostileToPlayers() ? "yes" : "no");
             return;
+        }
 
         static constexpr float healthByParty[] = {0.0f, 0.45f, 0.60f, 0.75f, 0.88f, 1.0f};
         static constexpr float damageByParty[] = {0.0f, 0.40f, 0.55f, 0.70f, 0.85f, 1.0f};
@@ -1828,6 +1937,12 @@ namespace DungeonMaps
         scale.armor = 1.0f;
         scale.spellDamage = damage;
         scale.healing = damage;
+
+        if (_config.Debug)
+            LOG_DEBUG("module",
+                      "mod-dungeon-maps: scaled {} (entry {}) map {} instance {} to level {} health {:.2f} damage {:.2f}",
+                      creature->GetName(), creature->GetEntry(), mapId, instanceId,
+                      uint32(scale.level), health, damage);
     }
 
     void OnAfterLootTemplateProcess(Loot* loot, LootStore const& store, Player* lootOwner)
@@ -2015,6 +2130,8 @@ namespace DungeonMaps
             }
             run = it->second;
         }
+
+        SendTrackerToRun(map, run);
 
         DungeonEncounterEntry const* encounter = sDungeonEncounterStore.LookupEntry(encounterId);
         std::string const bossName = encounter && encounter->encounterName[0]

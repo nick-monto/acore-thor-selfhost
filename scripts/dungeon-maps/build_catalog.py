@@ -99,6 +99,7 @@ CURATED_UNLOCK_LEVELS: dict[str, list[int]] = {
 CURATED_ATOMIC_LAYOUTS: set[str] = {
     "the_culling_of_stratholme",
     "halls_of_stone",
+    "the_oculus",
 }
 
 # Curated interior starts where the first encounter is dynamically spawned and

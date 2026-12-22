@@ -82,11 +82,13 @@ rows made from two or three stat/area auras plus a stock visual:
 
 Gilded gains the stock `57718` Harpoon Loot Sparkles visual. The other complex
 rows use `18951`, `45421`, `40158`, `20371`, `51195`, `47706`, `49702` and
-`45213`; all are stock permanent visuals, so the client needs no Spell.dbc
+`55845`; all are stock permanent visuals, so the client needs no Spell.dbc
 patch. Feral uses `18951` `Spirit Particles (green)`; the original `35471` was
 the Seed of Revitalization Giant Insect Swarm visual, whose model filled the
 screen. Venomous uses `20371` `Tag: Green Glow`; the original `35468` was the
 Seed of Revitalization Entangling Roots visual, whose vines filled the screen.
+of the Storm uses `55845` `Power Spark`; the original `45213` Storm Cloud was
+too dense and obscured the host creature.
 The data-driven simple rows use one hidden custom aura (100300–100312) plus one
 stock visual cue; Vicious, Gilded and of the Bear keep their native effects. No
 new database schema or client DBC rows are introduced.

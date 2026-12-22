@@ -100,6 +100,7 @@ namespace DungeonMaps
     Item const* FindItem(uint32_t itemEntry);
 
     void OnDestroyMap(Map* map);
+    void OnPlayerMapChanged(Player* player);
     void OnCreatureCalculateStatScale(Creature* creature, CreatureStatScale& scale);
     void OnAfterLootTemplateProcess(Loot* loot, LootStore const& store, Player* lootOwner);
     void OnBeforeSendLoot(Player* player, Loot* loot);

@@ -16,7 +16,7 @@ split into layout slices and four quality tiers.
   for dual-difficulty layouts. Tracking uses encounter completion rather than
   creature kills, so spell-credited events work.
 - **Item** (`mod_dungeon_maps_item`): one custom item per dungeon entry, slice
-  and quality tier. The current catalog has 92 entries, 106 slices and 600 map
+  and quality tier. The current catalog has 92 entries, 105 slices and 592 map
   items; item `92001` is the return item.
 
 ### Slicing rules
@@ -27,7 +27,8 @@ split into layout slices and four quality tiers.
 - Existing LFG wings (Scarlet Monastery, Maraudon, Dire Maul, Stratholme,
   Blackrock Depths) are separate layouts.
 - Scripted event dungeons that cannot start mid-sequence (Culling of
-  Stratholme, Halls of Stone) stay atomic even at four bosses.
+  Stratholme, Halls of Stone) and the vehicle-sequence Oculus stay atomic even
+  at four bosses.
 - Single-boss wings stay atomic; no multi-slice layout has a slice below two
   bosses.
 - Optional bosses are excluded from completion but still drop loot. Cookie in
@@ -53,6 +54,13 @@ The affix chance multiplier is applied per map instance through
 `CreatureAffixes::Manager::SetInstanceRollMultiplier`; no modifiers are
 guaranteed.  XP uses `OnPlayerGiveXP`, creature gold is scaled when the loot
 window is sent, and loot replacement scales its quality/quantity rolls.
+
+## Client add-on
+
+The companion `DungeonMaps` add-on rebuilds map-item tooltips and shows a
+boss checklist while inside a dungeon-map instance. The server sends tracker
+updates on map entry and after each required encounter, including heroic
+encounter mappings.
 
 ## Scaling and rewards
 
@@ -110,9 +118,9 @@ instance.  The setting is restored only if the map use fails.
 | `data/sql/world/base/dungeon_maps_10_schema.sql` | current tables |
 | `data/sql/world/base/dungeon_maps_12_migrate_slices_quality.sql` | conditional upgrade from the old item-keyed dungeon table |
 | `data/sql/world/base/dungeon_maps_20_dungeons.sql` | 92 LFG entries |
-| `data/sql/world/base/dungeon_maps_25_slices.sql` | 106 slices and required encounters |
+| `data/sql/world/base/dungeon_maps_25_slices.sql` | 105 slices and required encounters |
 | `data/sql/world/base/dungeon_maps_27_items.sql` | item-entry to dungeon/slice/quality map |
-| `data/sql/world/base/dungeon_maps_30_items.sql` | 601 custom item templates |
+| `data/sql/world/base/dungeon_maps_30_items.sql` | 593 custom item templates |
 | `data/sql/world/base/dungeon_maps_40_spell_scripts.sql` | binds spell 54318 to the map script |
 | `data/sql/world/base/dungeon_maps_60_loot_pool.sql` | generated level-bracket gear pools |
 

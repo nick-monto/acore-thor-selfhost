@@ -4475,8 +4475,8 @@
       "slices": [
         {
           "slice_key": "the_oculus_s1",
-          "name": "Part 1",
-          "display_name": "The Oculus - Part 1",
+          "name": "The Oculus",
+          "display_name": "The Oculus",
           "unlock_level": 77,
           "start": [
             1055.93,
@@ -4499,35 +4499,20 @@
               "boss_entry": 27447,
               "boss_name": "Varos Cloudstrider",
               "boss_order": 2
-            }
-          ]
-        },
-        {
-          "slice_key": "the_oculus_s2",
-          "name": "Part 2",
-          "display_name": "The Oculus - Part 2",
-          "unlock_level": 80,
-          "start": [
-            1203.54,
-            952.118,
-            526.655,
-            -2.6370576607536393
-          ],
-          "start_source": "near:Mage-Lord Urom",
-          "bosses": [
+            },
             {
               "encounter_id": 532,
               "heroic_encounter_id": 533,
               "boss_entry": 27655,
               "boss_name": "Mage-Lord Urom",
-              "boss_order": 1
+              "boss_order": 3
             },
             {
               "encounter_id": 534,
               "heroic_encounter_id": 535,
               "boss_entry": 27656,
               "boss_name": "Ley-Guardian Eregos",
-              "boss_order": 2
+              "boss_order": 4
             }
           ]
         }
