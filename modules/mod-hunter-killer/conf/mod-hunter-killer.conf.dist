@@ -77,6 +77,45 @@ HunterKiller.LevelOffset = 3
 HunterKiller.GearVariancePercent = 25
 
 #
+#    HunterKiller.VeteranEnable
+#        Defeated hunters may be stored as veterans tied to the target player.
+#        A stored veteran returns on a later hunt for that player with a higher
+#        gear score based on its training rank.
+#        Default: 1
+#
+HunterKiller.VeteranEnable = 1
+
+#
+#    HunterKiller.VeteranStoreChancePercent
+#        Chance per defeated hunter that it is stored for a later hunt. A
+#        stored veteran that dies and fails this roll is removed permanently.
+#        Default: 25
+#
+HunterKiller.VeteranStoreChancePercent = 25
+
+#
+#    HunterKiller.VeteranGearBonusPercent
+#        Gear-score bonus per veteran training rank, applied to the greater of
+#        the veteran's last defeated gear score and the target's current gear.
+#        Default: 10
+#
+HunterKiller.VeteranGearBonusPercent = 10
+
+#
+#    HunterKiller.VeteranMaxRank
+#        Maximum training rank a stored veteran can reach.
+#        Default: 5
+#
+HunterKiller.VeteranMaxRank = 5
+
+#
+#    HunterKiller.VeteranMaxPerTarget
+#        Maximum stored veteran profiles kept for one target character.
+#        Default: 5
+#
+HunterKiller.VeteranMaxPerTarget = 5
+
+#
 #    HunterKiller.HuntTimeoutMinutes
 #        A hunt that has not ended by player death, all hunters dying, logout
 #        or map change ends after this many minutes.

@@ -352,6 +352,11 @@ $HunterKillerConfDefaults = @(
     'HunterKiller.MinTargetLevel=20'
     'HunterKiller.LevelOffset=3'
     'HunterKiller.GearVariancePercent=25'
+    'HunterKiller.VeteranEnable=1'
+    'HunterKiller.VeteranStoreChancePercent=25'
+    'HunterKiller.VeteranGearBonusPercent=10'
+    'HunterKiller.VeteranMaxRank=5'
+    'HunterKiller.VeteranMaxPerTarget=5'
     'HunterKiller.HuntTimeoutMinutes=15'
     'HunterKiller.AccountPoolSize=4'
     'HunterKiller.AccountPrefix=hkbot'
@@ -1415,7 +1420,7 @@ function Test-HunterKillerValueOk {
     if ($Value -notmatch '^[0-9]+$') { return $false }
     $n = [int64]$Value
     switch -CaseSensitive ($Key) {
-        { $_ -in @('HunterKiller.Enable', 'HunterKiller.Debug') } {
+        { $_ -in @('HunterKiller.Enable', 'HunterKiller.Debug', 'HunterKiller.VeteranEnable') } {
             return ($n -eq 0 -or $n -eq 1)
         }
         'HunterKiller.CheckIntervalSec' { return ($n -ge 1 -and $n -le 3600) }
@@ -1428,6 +1433,11 @@ function Test-HunterKillerValueOk {
         'HunterKiller.LevelOffset' { return ($n -ge 0 -and $n -le 5) }
         'HunterKiller.HuntTimeoutMinutes' { return ($n -ge 1 -and $n -le 120) }
         'HunterKiller.AccountPoolSize' { return ($n -ge 1 -and $n -le 16) }
+        { $_ -in @('HunterKiller.VeteranStoreChancePercent', 'HunterKiller.VeteranGearBonusPercent') } {
+            return ($n -ge 0 -and $n -le 100)
+        }
+        'HunterKiller.VeteranMaxRank' { return ($n -ge 1 -and $n -le 20) }
+        'HunterKiller.VeteranMaxPerTarget' { return ($n -ge 1 -and $n -le 10) }
         default { return $false }
     }
 }

@@ -18,6 +18,11 @@
  * This module only queues the cleanup; the next map update logs the bot out,
  * clears its pending Survivor re-gear entry, and deletes the disposable
  * character.
+ *
+ * Defeated hunters can be stored in character_hunter_killer_veteran as
+ * profiles tied to the target player. A later hunt recreates the stored
+ * veteran with the same identity and a gear-score bonus based on its training
+ * rank.
  */
 
 #include "hunter_killer.h"
@@ -52,6 +57,7 @@
 #include "ObjectGuid.h"
 #include "ObjectMgr.h"
 #include "Player.h"
+#include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
 #include "PlayerbotFactory.h"
 #include "Playerbots.h"
@@ -84,6 +90,22 @@ namespace
 
     HunterKiller::Config _config;
 
+    struct VeteranProfile
+    {
+        uint32 targetGuidLow = 0;
+        std::string targetName;
+        std::string name;
+        uint8 race = 0;
+        uint8 cls = 0;
+        uint8 gender = 0;
+        uint8 team = 0;
+        uint8 rank = 0;
+        uint32 gearScore = 0;
+        uint8 level = 0;
+        uint32 createdTs = 0;
+        uint32 lastSeenTs = 0;
+    };
+
     struct RaidItem
     {
         uint32 entry = 0;
@@ -111,6 +133,9 @@ namespace
         bool dead = false;
         bool cleanupQueued = false;
         bool cleanupReady = false;
+        bool veteran = false;
+        uint8 veteranRank = 0;
+        uint32 gearScore = 0;
     };
 
     struct HuntState
@@ -120,6 +145,7 @@ namespace
         uint32 instanceId = 0;
         uint8 targetLevel = 0;
         uint32 targetAverageIlvl = 0;
+        std::string targetName;
         uint32 expiresSec = 0;
         bool ended = false;
         std::vector<uint32> hunters;
@@ -133,6 +159,7 @@ namespace
     std::vector<uint32> _accountIds;
     std::unordered_map<uint32, uint32> _accountCharacters;
     std::unordered_map<uint8, std::vector<RaidItem>> _raidItems;
+    std::unordered_map<uint32, std::vector<VeteranProfile>> _veterans;
     uint32 _checkTimer = 0;
 
     uint32 NowSeconds()
@@ -176,6 +203,39 @@ namespace
         }
 
         return count ? sum / count : 0;
+    }
+
+    uint32 CurrentGearScore(Player* player)
+    {
+        if (!player)
+            return 0;
+
+        uint32 const gearScore = PlayerbotAI::GetMixedGearScore(player, false, false, 12);
+        if (gearScore)
+            return gearScore;
+
+        uint32 const ilvl = AverageEquippedItemLevel(player);
+        return ilvl ? PlayerbotFactory::CalcMixedGearScore(ilvl, ITEM_QUALITY_EPIC) : 0;
+    }
+
+    void EnsureVeteranSchema()
+    {
+        CharacterDatabase.DirectExecute(
+            "CREATE TABLE IF NOT EXISTS `character_hunter_killer_veteran` ("
+            "`target_guid` INT UNSIGNED NOT NULL,"
+            "`target_name` VARCHAR(12) NOT NULL DEFAULT '',"
+            "`name` VARCHAR(12) NOT NULL,"
+            "`race` TINYINT UNSIGNED NOT NULL,"
+            "`class` TINYINT UNSIGNED NOT NULL,"
+            "`gender` TINYINT UNSIGNED NOT NULL,"
+            "`team` TINYINT UNSIGNED NOT NULL,"
+            "`rank` TINYINT UNSIGNED NOT NULL DEFAULT 1,"
+            "`gear_score` INT UNSIGNED NOT NULL DEFAULT 0,"
+            "`level` TINYINT UNSIGNED NOT NULL DEFAULT 1,"
+            "`created_ts` INT UNSIGNED NOT NULL DEFAULT 0,"
+            "`last_seen_ts` INT UNSIGNED NOT NULL DEFAULT 0,"
+            "PRIMARY KEY (`target_guid`,`name`)"
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     }
 
     uint32 CountGroupMembers(Player* target)
@@ -391,7 +451,7 @@ namespace
         }
     }
 
-    void EquipRaidGear(Player* bot, uint8 level)
+    void EquipRaidGear(Player* bot, uint8 level, uint32 gearScoreLimit = 0, bool preferHighScore = false)
     {
         auto it = _raidItems.find(level);
         if (it == _raidItems.end() || it->second.empty())
@@ -406,6 +466,9 @@ namespace
             {
                 if (used.count(item.entry) || !SlotAccepts(slot, item.inventoryType))
                     continue;
+                if (gearScoreLimit &&
+                    PlayerbotFactory::CalcMixedGearScore(item.itemLevel, item.quality) > gearScoreLimit)
+                    continue;
 
                 ItemTemplate const* proto = sObjectMgr->GetItemTemplate(item.entry);
                 if (!CanUseRaidItem(bot, proto))
@@ -417,10 +480,22 @@ namespace
             if (candidates.empty())
                 return;
 
-            for (size_t i = candidates.size(); i > 1; --i)
+            if (preferHighScore)
             {
-                uint32 j = urand(0, uint32(i - 1));
-                std::swap(candidates[i - 1], candidates[j]);
+                std::stable_sort(candidates.begin(), candidates.end(),
+                                 [](RaidItem const* a, RaidItem const* b)
+                                 {
+                                     return PlayerbotFactory::CalcMixedGearScore(a->itemLevel, a->quality) >
+                                            PlayerbotFactory::CalcMixedGearScore(b->itemLevel, b->quality);
+                                 });
+            }
+            else
+            {
+                for (size_t i = candidates.size(); i > 1; --i)
+                {
+                    uint32 j = urand(0, uint32(i - 1));
+                    std::swap(candidates[i - 1], candidates[j]);
+                }
             }
 
             if (bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
@@ -486,7 +561,8 @@ namespace
             QueryResult result = CharacterDatabase.Query(
                 "SELECT n.name FROM playerbots_names n "
                 "LEFT OUTER JOIN characters c ON c.name = n.name "
-                "WHERE c.guid IS NULL AND n.gender = {} ORDER BY RAND() LIMIT 1",
+                "LEFT OUTER JOIN character_hunter_killer_veteran v ON v.name = n.name "
+                "WHERE c.guid IS NULL AND v.name IS NULL AND n.gender = {} ORDER BY RAND() LIMIT 1",
                 uint32(raceGender));
             if (!result)
                 return {};
@@ -513,11 +589,219 @@ namespace
         return 0;
     }
 
+    std::vector<VeteranProfile> SelectVeterans(uint32 targetGuidLow, TeamId hunterTeam, uint32 maxCount)
+    {
+        std::vector<VeteranProfile> selected;
+        if (!_config.VeteranEnable || !maxCount)
+            return selected;
+
+        std::lock_guard<std::recursive_mutex> guard(_mutex);
+        auto it = _veterans.find(targetGuidLow);
+        if (it == _veterans.end())
+            return selected;
+
+        for (VeteranProfile const& profile : it->second)
+        {
+            if (profile.team != uint8(hunterTeam) ||
+                Player::TeamIdForRace(profile.race) != hunterTeam)
+                continue;
+            selected.push_back(profile);
+        }
+
+        std::sort(selected.begin(), selected.end(),
+                  [](VeteranProfile const& a, VeteranProfile const& b)
+                  {
+                      if (a.rank != b.rank)
+                          return a.rank > b.rank;
+                      if (a.gearScore != b.gearScore)
+                          return a.gearScore > b.gearScore;
+                      return a.name < b.name;
+                  });
+
+        if (selected.size() > maxCount)
+            selected.resize(maxCount);
+        return selected;
+    }
+
+    bool UpsertVeteran(VeteranProfile const& profile)
+    {
+        VeteranProfile stored = profile;
+        {
+            std::lock_guard<std::recursive_mutex> guard(_mutex);
+            auto& list = _veterans[profile.targetGuidLow];
+            auto it = std::find_if(list.begin(), list.end(),
+                                   [&profile](VeteranProfile const& existing)
+                                   {
+                                       return existing.name == profile.name;
+                                   });
+            if (it != list.end())
+            {
+                stored.createdTs = it->createdTs;
+                *it = stored;
+            }
+            else
+            {
+                if (list.size() >= _config.VeteranMaxPerTarget)
+                    return false;
+                list.push_back(stored);
+            }
+        }
+
+        std::string targetName = stored.targetName;
+        std::string name = stored.name;
+        CharacterDatabase.EscapeString(targetName);
+        CharacterDatabase.EscapeString(name);
+        CharacterDatabase.Execute(
+            "INSERT INTO `character_hunter_killer_veteran` "
+            "(`target_guid`,`target_name`,`name`,`race`,`class`,`gender`,`team`,`rank`,`gear_score`,`level`,`created_ts`,`last_seen_ts`) "
+            "VALUES ({}, '{}', '{}', {}, {}, {}, {}, {}, {}, {}, {}, {}) "
+            "ON DUPLICATE KEY UPDATE `target_name`=VALUES(`target_name`), `race`=VALUES(`race`), "
+            "`class`=VALUES(`class`), `gender`=VALUES(`gender`), `team`=VALUES(`team`), "
+            "`rank`=VALUES(`rank`), `gear_score`=VALUES(`gear_score`), `level`=VALUES(`level`), "
+            "`last_seen_ts`=VALUES(`last_seen_ts`)",
+            stored.targetGuidLow, targetName, name, uint32(stored.race), uint32(stored.cls),
+            uint32(stored.gender), uint32(stored.team), uint32(stored.rank), stored.gearScore,
+            uint32(stored.level), stored.createdTs, stored.lastSeenTs);
+        return true;
+    }
+
+    void DeleteVeteran(uint32 targetGuidLow, std::string const& name)
+    {
+        {
+            std::lock_guard<std::recursive_mutex> guard(_mutex);
+            auto it = _veterans.find(targetGuidLow);
+            if (it != _veterans.end())
+            {
+                auto& list = it->second;
+                list.erase(std::remove_if(list.begin(), list.end(),
+                                          [&name](VeteranProfile const& profile)
+                                          {
+                                              return profile.name == name;
+                                          }),
+                           list.end());
+                if (list.empty())
+                    _veterans.erase(it);
+            }
+        }
+
+        std::string escaped = name;
+        CharacterDatabase.EscapeString(escaped);
+        CharacterDatabase.Execute(
+            "DELETE FROM `character_hunter_killer_veteran` WHERE `target_guid` = {} AND `name` = '{}'",
+            targetGuidLow, escaped);
+    }
+
+    void HandleHunterDefeat(Player* hunter, HunterState const& state, HuntState const& hunt)
+    {
+        if (!_config.VeteranEnable || !hunter || !state.built || !state.gearScore)
+            return;
+
+        bool const store = urand(1, 100) <= _config.VeteranStoreChancePercent;
+        if (!store)
+        {
+            if (state.veteran)
+                DeleteVeteran(hunt.targetGuidLow, hunter->GetName());
+            return;
+        }
+
+        VeteranProfile profile;
+        profile.targetGuidLow = hunt.targetGuidLow;
+        profile.targetName = hunt.targetName;
+        profile.name = hunter->GetName();
+        profile.race = hunter->getRace();
+        profile.cls = hunter->getClass();
+        profile.gender = hunter->getGender();
+        profile.team = uint8(Player::TeamIdForRace(profile.race));
+        profile.rank = state.veteran
+            ? uint8(std::min<uint32>(uint32(state.veteranRank) + 1, _config.VeteranMaxRank))
+            : 1;
+        if (!profile.rank)
+            profile.rank = 1;
+        profile.gearScore = state.gearScore;
+        profile.level = hunter->GetLevel();
+        profile.lastSeenTs = NowSeconds();
+        profile.createdTs = profile.lastSeenTs;
+
+        if (!UpsertVeteran(profile) && _config.Debug)
+            LOG_DEBUG("module", "mod-hunter-killer: veteran cap reached for target {}; {} was not stored",
+                      hunt.targetGuidLow, profile.name);
+        else if (_config.Debug)
+            LOG_DEBUG("module", "mod-hunter-killer: stored veteran {} for target {} (rank {}, gear score {})",
+                      profile.name, hunt.targetGuidLow, uint32(profile.rank), profile.gearScore);
+    }
+
+    bool CreateHunterCharacterWithIdentity(uint32 accountId, uint8 race, uint8 cls, uint8 gender,
+                                           std::string const& name, ObjectGuid& outGuid)
+    {
+        if (!accountId || name.empty())
+            return false;
+
+        ObjectGuid::LowType const guidLow = sObjectMgr->GetGenerator<HighGuid::Player>().Generate();
+        ObjectGuid const guid = ObjectGuid::Create<HighGuid::Player>(guidLow);
+
+        WorldSession* session = new WorldSession(accountId, "", 0x0, nullptr, SEC_PLAYER,
+                                                  EXPANSION_WRATH_OF_THE_LICH_KING, time_t(0), LOCALE_enUS,
+                                                  0, false, false, 0);
+        Player* player = new Player(session);
+        player->GetMotionMaster()->Initialize();
+
+        CharacterCreateInfo createInfo(name, race, cls, gender, 0, 0, 0, 0, 0);
+        if (!player->Create(guidLow, &createInfo))
+        {
+            player->CleanupsBeforeDelete();
+            delete player;
+            delete session;
+            return false;
+        }
+
+        player->setCinematic(2);
+        player->SetAtLoginFlag(AT_LOGIN_NONE);
+        if (cls == CLASS_DEATH_KNIGHT)
+            player->learnSpell(50977, false);
+
+        player->SaveToDB(true, false);
+        WaitForCharacterDatabase(5);
+        sCharacterCache->AddCharacterCacheEntry(guid, accountId, name, gender, race, cls, player->GetLevel());
+
+        outGuid = guid;
+        player->CleanupsBeforeDelete();
+        delete player;
+        delete session;
+        return true;
+    }
+
     bool CreateHunterCharacter(uint32 accountId, TeamId team, uint8 targetLevel, ObjectGuid& outGuid,
-                               std::string& outName)
+                               std::string& outName, VeteranProfile const* profile = nullptr)
     {
         if (!accountId)
             return false;
+
+        uint32 const disabledRaces = sWorld->getIntConfig(CONFIG_CHARACTER_CREATING_DISABLED_RACEMASK);
+        uint32 const disabledClasses = sWorld->getIntConfig(CONFIG_CHARACTER_CREATING_DISABLED_CLASSMASK);
+
+        if (profile)
+        {
+            if (!profile->race || !profile->cls || profile->gender >= GENDER_NONE ||
+                profile->team != uint8(team) || Player::TeamIdForRace(profile->race) != team)
+                return false;
+            if ((disabledRaces & (1u << (profile->race - 1))) ||
+                (disabledClasses & (1u << (profile->cls - 1))))
+                return false;
+            if (profile->cls == CLASS_DEATH_KNIGHT && targetLevel < 55)
+                return false;
+            if (!sChrClassesStore.LookupEntry(profile->cls) ||
+                !sObjectMgr->GetPlayerInfo(profile->race, profile->cls))
+                return false;
+            if (ObjectMgr::CheckPlayerName(profile->name, true) != CHAR_NAME_SUCCESS ||
+                !sCharacterCache->GetCharacterGuidByName(profile->name).IsEmpty())
+                return false;
+
+            if (!CreateHunterCharacterWithIdentity(accountId, profile->race, profile->cls, profile->gender,
+                                                   profile->name, outGuid))
+                return false;
+            outName = profile->name;
+            return true;
+        }
 
         static uint8 const allianceRaces[] =
         {
@@ -533,8 +817,6 @@ namespace
             CLASS_SHAMAN, CLASS_MAGE, CLASS_WARLOCK, CLASS_DRUID, CLASS_DEATH_KNIGHT
         };
 
-        uint32 const disabledRaces = sWorld->getIntConfig(CONFIG_CHARACTER_CREATING_DISABLED_RACEMASK);
-        uint32 const disabledClasses = sWorld->getIntConfig(CONFIG_CHARACTER_CREATING_DISABLED_CLASSMASK);
         uint8 const* races = team == TEAM_ALLIANCE ? allianceRaces : hordeRaces;
         size_t const raceCount = team == TEAM_ALLIANCE ? (sizeof(allianceRaces) / sizeof(allianceRaces[0]))
                                                        : (sizeof(hordeRaces) / sizeof(hordeRaces[0]));
@@ -560,45 +842,18 @@ namespace
             if (name.empty())
                 continue;
 
-            ObjectGuid::LowType const guidLow = sObjectMgr->GetGenerator<HighGuid::Player>().Generate();
-            ObjectGuid const guid = ObjectGuid::Create<HighGuid::Player>(guidLow);
-
-            WorldSession* session = new WorldSession(accountId, "", 0x0, nullptr, SEC_PLAYER,
-                                                      EXPANSION_WRATH_OF_THE_LICH_KING, time_t(0), LOCALE_enUS,
-                                                      0, false, false, 0);
-            Player* player = new Player(session);
-            player->GetMotionMaster()->Initialize();
-
-            CharacterCreateInfo createInfo(name, race, cls, gender, 0, 0, 0, 0, 0);
-            if (!player->Create(guidLow, &createInfo))
-            {
-                player->CleanupsBeforeDelete();
-                delete player;
-                delete session;
+            if (!CreateHunterCharacterWithIdentity(accountId, race, cls, gender, name, outGuid))
                 continue;
-            }
 
-            player->setCinematic(2);
-            player->SetAtLoginFlag(AT_LOGIN_NONE);
-            if (cls == CLASS_DEATH_KNIGHT)
-                player->learnSpell(50977, false);
-
-            player->SaveToDB(true, false);
-            WaitForCharacterDatabase(5);
-            sCharacterCache->AddCharacterCacheEntry(guid, accountId, name, gender, race, cls, player->GetLevel());
-
-            outGuid = guid;
             outName = name;
-            player->CleanupsBeforeDelete();
-            delete player;
-            delete session;
             return true;
         }
 
         return false;
     }
 
-    void BuildHunter(Player* bot, uint8 targetLevel, uint32 targetAverageIlvl)
+    void BuildHunter(Player* bot, uint8 targetLevel, uint32 targetAverageIlvl,
+                     bool veteran, uint8 veteranRank, uint32 veteranGearScore)
     {
         if (!bot)
             return;
@@ -612,10 +867,18 @@ namespace
         botAI->SetMaster(nullptr);
 
         bool const raidLevel = targetLevel == 60 || targetLevel == 70 || targetLevel == 80;
+        uint32 const baseIlvl = targetAverageIlvl ? targetAverageIlvl : uint32(targetLevel);
+        uint32 const baselineGearScore = baseIlvl
+            ? PlayerbotFactory::CalcMixedGearScore(baseIlvl, ITEM_QUALITY_EPIC) : 0;
         uint32 gearScoreLimit = 0;
-        if (!raidLevel)
+        if (veteran)
         {
-            uint32 const baseIlvl = targetAverageIlvl ? targetAverageIlvl : uint32(targetLevel);
+            uint32 const baseline = std::max(veteranGearScore, baselineGearScore);
+            float const bonus = 1.0f + float(veteranRank) * float(_config.VeteranGearBonusPercent) / 100.0f;
+            gearScoreLimit = std::max<uint32>(1, uint32(std::round(float(baseline) * bonus)));
+        }
+        else if (!raidLevel)
+        {
             float const variance = float(_config.GearVariancePercent) / 100.0f;
             float const factor = 1.0f - variance + 2.0f * variance * frand(0.0f, 1.0f);
             uint32 const ilvl = std::max<uint32>(1, uint32(std::round(float(baseIlvl) * factor)));
@@ -626,7 +889,7 @@ namespace
         factory.Randomize(false);
 
         if (raidLevel)
-            EquipRaidGear(bot, targetLevel);
+            EquipRaidGear(bot, targetLevel, gearScoreLimit, veteran);
 
         botAI = GET_PLAYERBOT_AI(bot);
         if (botAI)
@@ -735,6 +998,9 @@ namespace
             uint32 hunterGuidLow;
             uint8 targetLevel;
             uint32 targetAverageIlvl;
+            bool veteran;
+            uint8 veteranRank;
+            uint32 veteranGearScore;
         };
 
         std::vector<PendingBuild> builds;
@@ -813,7 +1079,8 @@ namespace
                 {
                     if (GET_PLAYERBOT_AI(bot))
                         builds.push_back(PendingBuild{hunterGuidLow, huntIt->second.targetLevel,
-                                                      huntIt->second.targetAverageIlvl});
+                                                      huntIt->second.targetAverageIlvl, hunter.veteran,
+                                                      hunter.veteranRank, hunter.gearScore});
                 }
                 else if (!hunter.teleported)
                 {
@@ -829,7 +1096,9 @@ namespace
             if (!bot || !bot->IsInWorld() || bot->IsBeingTeleported() || !GET_PLAYERBOT_AI(bot))
                 continue;
 
-            BuildHunter(bot, entry.targetLevel, entry.targetAverageIlvl);
+            BuildHunter(bot, entry.targetLevel, entry.targetAverageIlvl, entry.veteran,
+                        entry.veteranRank, entry.veteranGearScore);
+            uint32 const gearScore = CurrentGearScore(bot);
 
             {
                 std::lock_guard<std::recursive_mutex> guard(_mutex);
@@ -838,12 +1107,13 @@ namespace
                 {
                     it->second.built = true;
                     it->second.loginSeen = true;
+                    it->second.gearScore = gearScore;
                 }
             }
 
             if (_config.Debug)
-                LOG_DEBUG("module", "mod-hunter-killer: built hunter {} at level {}",
-                          bot->GetName(), uint32(entry.targetLevel));
+                LOG_DEBUG("module", "mod-hunter-killer: built hunter {} at level {} (gear score {}, veteran {})",
+                          bot->GetName(), uint32(entry.targetLevel), gearScore, entry.veteran ? "yes" : "no");
         }
 
         for (uint32 hunterGuidLow : teleports)
@@ -946,6 +1216,15 @@ namespace HunterKiller
         _config.MinTargetLevel = std::clamp(sConfigMgr->GetOption<uint32>("HunterKiller.MinTargetLevel", 20), 0u, 80u);
         _config.LevelOffset = std::clamp(sConfigMgr->GetOption<uint32>("HunterKiller.LevelOffset", 3), 0u, 5u);
         _config.GearVariancePercent = std::clamp(sConfigMgr->GetOption<uint32>("HunterKiller.GearVariancePercent", 25), 0u, 100u);
+        _config.VeteranEnable = sConfigMgr->GetOption<bool>("HunterKiller.VeteranEnable", true);
+        _config.VeteranStoreChancePercent = std::clamp(
+            sConfigMgr->GetOption<uint32>("HunterKiller.VeteranStoreChancePercent", 25), 0u, 100u);
+        _config.VeteranGearBonusPercent = std::clamp(
+            sConfigMgr->GetOption<uint32>("HunterKiller.VeteranGearBonusPercent", 10), 0u, 100u);
+        _config.VeteranMaxRank = std::clamp(
+            sConfigMgr->GetOption<uint32>("HunterKiller.VeteranMaxRank", 5), 1u, 20u);
+        _config.VeteranMaxPerTarget = std::clamp(
+            sConfigMgr->GetOption<uint32>("HunterKiller.VeteranMaxPerTarget", 5), 1u, 10u);
         _config.HuntTimeoutMinutes = std::clamp(sConfigMgr->GetOption<uint32>("HunterKiller.HuntTimeoutMinutes", 15), 1u, 120u);
         _config.AccountPoolSize = std::clamp(sConfigMgr->GetOption<uint32>("HunterKiller.AccountPoolSize", 4), 1u, 16u);
         _config.AccountPrefix = sConfigMgr->GetOption<std::string>("HunterKiller.AccountPrefix", "hkbot");
@@ -989,6 +1268,56 @@ namespace HunterKiller
 
         LOG_INFO("module", "mod-hunter-killer: loaded {} level-60, {} level-70, {} level-80 raid items",
                  _raidItems[60].size(), _raidItems[70].size(), _raidItems[80].size());
+    }
+
+    void LoadVeterans()
+    {
+        EnsureVeteranSchema();
+        CharacterDatabase.DirectExecute(
+            "DELETE v FROM `character_hunter_killer_veteran` v "
+            "LEFT JOIN `characters` c ON c.guid = v.target_guid "
+            "WHERE c.guid IS NULL");
+
+        std::unordered_map<uint32, std::vector<VeteranProfile>> loaded;
+        uint32 count = 0;
+        if (QueryResult result = CharacterDatabase.Query(
+                "SELECT `target_guid`, `target_name`, `name`, `race`, `class`, `gender`, `team`, "
+                "`rank`, `gear_score`, `level`, `created_ts`, `last_seen_ts` "
+                "FROM `character_hunter_killer_veteran` "
+                "ORDER BY `target_guid`, `rank` DESC, `gear_score` DESC, `name`"))
+        {
+            do
+            {
+                Field* fields = result->Fetch();
+                VeteranProfile profile;
+                profile.targetGuidLow = fields[0].Get<uint32>();
+                profile.targetName = fields[1].Get<std::string>();
+                profile.name = fields[2].Get<std::string>();
+                profile.race = fields[3].Get<uint8>();
+                profile.cls = fields[4].Get<uint8>();
+                profile.gender = fields[5].Get<uint8>();
+                profile.team = fields[6].Get<uint8>();
+                profile.rank = fields[7].Get<uint8>();
+                profile.gearScore = fields[8].Get<uint32>();
+                profile.level = fields[9].Get<uint8>();
+                profile.createdTs = fields[10].Get<uint32>();
+                profile.lastSeenTs = fields[11].Get<uint32>();
+                if (!profile.targetGuidLow || !profile.race || !profile.cls ||
+                    profile.gender >= GENDER_NONE || profile.name.empty())
+                    continue;
+                if (!profile.rank)
+                    profile.rank = 1;
+                loaded[profile.targetGuidLow].push_back(profile);
+                ++count;
+            } while (result->NextRow());
+        }
+
+        {
+            std::lock_guard<std::recursive_mutex> guard(_mutex);
+            _veterans.swap(loaded);
+        }
+
+        LOG_INFO("module", "mod-hunter-killer: loaded {} stored veteran hunter(s)", count);
     }
 
     void EnsureAccounts()
@@ -1137,8 +1466,12 @@ namespace HunterKiller
         hunt.instanceId = player->GetInstanceId();
         hunt.targetLevel = targetLevel;
         hunt.targetAverageIlvl = targetAverageIlvl;
+        hunt.targetName = player->GetName();
         hunt.expiresSec = now + _config.HuntTimeoutMinutes * 60;
 
+        std::vector<VeteranProfile> veterans = SelectVeterans(targetGuidLow, hunterTeam, hunterCount);
+        size_t nextVeteran = 0;
+        uint32 veteranCount = 0;
         std::vector<HunterState> createdHunters;
         for (uint32 i = 0; i < hunterCount; ++i)
         {
@@ -1146,9 +1479,21 @@ namespace HunterKiller
             if (!accountId)
                 break;
 
+            VeteranProfile const* veteran = nullptr;
+            if (nextVeteran < veterans.size())
+                veteran = &veterans[nextVeteran++];
+
             ObjectGuid guid;
             std::string name;
-            if (!CreateHunterCharacter(accountId, hunterTeam, targetLevel, guid, name))
+            bool usedVeteran = false;
+            if (veteran)
+            {
+                usedVeteran = CreateHunterCharacter(accountId, hunterTeam, targetLevel, guid, name, veteran);
+                if (!usedVeteran && _config.Debug)
+                    LOG_DEBUG("module", "mod-hunter-killer: stored veteran {} could not be recreated for account {}",
+                              veteran->name, accountId);
+            }
+            if (!usedVeteran && !CreateHunterCharacter(accountId, hunterTeam, targetLevel, guid, name))
             {
                 LOG_ERROR("module", "mod-hunter-killer: could not create a hunter character for account {}", accountId);
                 continue;
@@ -1159,6 +1504,13 @@ namespace HunterKiller
             hunter.accountId = accountId;
             hunter.createdSec = now;
             hunter.loginRequestedSec = now;
+            hunter.veteran = usedVeteran;
+            if (usedVeteran)
+            {
+                hunter.veteranRank = veteran->rank;
+                hunter.gearScore = veteran->gearScore;
+                ++veteranCount;
+            }
 
             {
                 std::lock_guard<std::recursive_mutex> guard(_mutex);
@@ -1217,8 +1569,9 @@ namespace HunterKiller
 
         message = Acore::StringFormat("hunt started for {} ({} hunter(s), level {})",
                                       player->GetName(), uint32(createdHunters.size()), uint32(targetLevel));
-        LOG_INFO("module", "mod-hunter-killer: hunt started for {} (guid {}), {} hunter(s), level {}",
-                 player->GetName(), targetGuidLow, uint32(createdHunters.size()), uint32(targetLevel));
+        LOG_INFO("module", "mod-hunter-killer: hunt started for {} (guid {}), {} hunter(s), {} veteran(s), level {}",
+                 player->GetName(), targetGuidLow, uint32(createdHunters.size()), veteranCount,
+                 uint32(targetLevel));
         return true;
     }
 
@@ -1392,21 +1745,39 @@ namespace HunterKiller
             return;
 
         uint32 const guidLow = player->GetGUID().GetCounter();
+        bool handleDefeat = false;
+        HunterState hunterState;
+        HuntState huntState;
         {
             std::lock_guard<std::recursive_mutex> guard(_mutex);
             auto hunterIt = _hunters.find(guidLow);
             if (hunterIt != _hunters.end())
             {
+                bool const wasDead = hunterIt->second.dead;
                 hunterIt->second.dead = true;
                 hunterIt->second.cleanupQueued = true;
                 hunterIt->second.cleanupReady = false;
-                return;
+                if (!wasDead && hunterIt->second.built && hunterIt->second.gearScore)
+                {
+                    auto huntIt = _hunts.find(hunterIt->second.targetGuidLow);
+                    if (huntIt != _hunts.end() && !huntIt->second.ended)
+                    {
+                        hunterState = hunterIt->second;
+                        huntState = huntIt->second;
+                        handleDefeat = true;
+                    }
+                }
             }
-
-            auto huntIt = _hunts.find(guidLow);
-            if (huntIt != _hunts.end())
-                huntIt->second.ended = true;
+            else
+            {
+                auto huntIt = _hunts.find(guidLow);
+                if (huntIt != _hunts.end())
+                    huntIt->second.ended = true;
+            }
         }
+
+        if (handleDefeat)
+            HandleHunterDefeat(player, hunterState, huntState);
     }
 
     void OnPlayerAfterUpdate(Player* player)
@@ -1466,6 +1837,7 @@ namespace
         {
             HunterKiller::LoadRaidItems();
             HunterKiller::EnsureAccounts();
+            HunterKiller::LoadVeterans();
         }
 
         void OnUpdate(uint32 diff) override

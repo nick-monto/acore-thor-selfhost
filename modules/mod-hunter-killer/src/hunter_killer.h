@@ -10,6 +10,10 @@
  * A hunter that dies is handled by mod-survivor (which leaves its gear in a
  * no-mail container); the next map update logs the bot out, drops any pending
  * survivor re-gear entry, and deletes the disposable character.
+ *
+ * Defeated hunters may be stored as veteran profiles tied to the target
+ * character. A stored veteran is recreated on a later hunt for that target
+ * with its previous gear score and a training-rank bonus.
  */
 
 #ifndef MOD_HUNTER_KILLER_H
@@ -33,6 +37,11 @@ namespace HunterKiller
         uint32_t MinTargetLevel     = 20;
         uint32_t LevelOffset        = 3;
         uint32_t GearVariancePercent = 25;
+        bool VeteranEnable          = true;
+        uint32_t VeteranStoreChancePercent = 25;
+        uint32_t VeteranGearBonusPercent = 10;
+        uint32_t VeteranMaxRank     = 5;
+        uint32_t VeteranMaxPerTarget = 5;
         uint32_t HuntTimeoutMinutes = 15;
         uint32_t AccountPoolSize    = 4;
         std::string AccountPrefix   = "hkbot";
@@ -45,6 +54,10 @@ namespace HunterKiller
 
     // World thread, once at startup after the module SQL has been applied.
     void LoadRaidItems();
+
+    // WorldScript::OnStartup: create the veteran table and load stored
+    // profiles from the character database.
+    void LoadVeterans();
 
     // WorldScript::OnStartup: create the dedicated hunter accounts and
     // discard characters left behind by a previous process.

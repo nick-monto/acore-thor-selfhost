@@ -111,6 +111,11 @@ HUNTER_KILLER_CONF_DEFAULTS=(
     "HunterKiller.MinTargetLevel=20"
     "HunterKiller.LevelOffset=3"
     "HunterKiller.GearVariancePercent=25"
+    "HunterKiller.VeteranEnable=1"
+    "HunterKiller.VeteranStoreChancePercent=25"
+    "HunterKiller.VeteranGearBonusPercent=10"
+    "HunterKiller.VeteranMaxRank=5"
+    "HunterKiller.VeteranMaxPerTarget=5"
     "HunterKiller.HuntTimeoutMinutes=15"
     "HunterKiller.AccountPoolSize=4"
     "HunterKiller.AccountPrefix=hkbot"
@@ -364,7 +369,7 @@ hunter_killer_value_ok() {   # hunter_killer_value_ok KEY VALUE - true when VALU
     esac
     case "$val" in ''|*[!0-9]*) return 1 ;; esac
     case "$key" in
-        HunterKiller.Enable|HunterKiller.Debug)
+        HunterKiller.Enable|HunterKiller.Debug|HunterKiller.VeteranEnable)
             [ "$val" -eq 0 ] || [ "$val" -eq 1 ] ;;
         HunterKiller.CheckIntervalSec)
             [ "$val" -ge 1 ] && [ "$val" -le 3600 ] ;;
@@ -382,6 +387,12 @@ hunter_killer_value_ok() {   # hunter_killer_value_ok KEY VALUE - true when VALU
             [ "$val" -ge 1 ] && [ "$val" -le 120 ] ;;
         HunterKiller.AccountPoolSize)
             [ "$val" -ge 1 ] && [ "$val" -le 16 ] ;;
+        HunterKiller.VeteranStoreChancePercent|HunterKiller.VeteranGearBonusPercent)
+            [ "$val" -ge 0 ] && [ "$val" -le 100 ] ;;
+        HunterKiller.VeteranMaxRank)
+            [ "$val" -ge 1 ] && [ "$val" -le 20 ] ;;
+        HunterKiller.VeteranMaxPerTarget)
+            [ "$val" -ge 1 ] && [ "$val" -le 10 ] ;;
         *) return 1 ;;
     esac
 }
