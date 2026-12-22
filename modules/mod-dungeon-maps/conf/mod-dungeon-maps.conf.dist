@@ -4,9 +4,10 @@
 # mod-dungeon-maps configuration
 ########################################
 #
-# Dungeon-map definitions live in `mod_dungeon_maps_dungeon`. Phase 3 adds
-# role selection before the Hearthstone-cast item use, fresh instance entry,
-# and per-player return items; creature scaling is added by a later phase.
+# Dungeon-map definitions and required bosses live in
+# `mod_dungeon_maps_dungeon` and `mod_dungeon_maps_boss`. Map items are keyed
+# by their own `item_entry`; each map opens a fresh instance and scales the
+# instance to the party's average level, party size, and chosen roles.
 #
 
 #
@@ -17,20 +18,36 @@
 DungeonMaps.Enable = 1
 
 #
-#    DungeonMaps.MapItemEntry
-#        Custom item template for a dungeon map. 92000 is defined in
-#        data/sql/world/base/dungeon_maps_30_items.sql and Item.dbc.
-#        Default: 92000
-#
-DungeonMaps.MapItemEntry = 92000
-
-#
 #    DungeonMaps.ReturnItemEntry
 #        Custom item template for the per-player return item. 92001 is defined
 #        in data/sql/world/base/dungeon_maps_30_items.sql and Item.dbc.
 #        Default: 92001
 #
 DungeonMaps.ReturnItemEntry = 92001
+
+#
+#    DungeonMaps.ScalingEnable
+#        Scale hostile creatures in a dungeon-map instance to the party average
+#        level, party size, and selected roles.
+#        Default: 1
+#
+DungeonMaps.ScalingEnable = 1
+
+#
+#    DungeonMaps.LootScalingEnable
+#        Replace weapon/armor drops in dungeon-map instances with level-appropriate
+#        items from `mod_dungeon_maps_pool`, while keeping quest and special items.
+#        Default: 1
+#
+DungeonMaps.LootScalingEnable = 1
+
+#
+#    DungeonMaps.BossSatchelEnable
+#        Award each party member a level-appropriate Fine Satchel when a required
+#        boss of the dungeon map is defeated.
+#        Default: 1
+#
+DungeonMaps.BossSatchelEnable = 1
 
 #
 #    DungeonMaps.Debug

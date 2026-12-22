@@ -89,8 +89,10 @@ FACTION_INVASION_CONF_DEFAULTS=(
 # mod-dungeon-maps's conf keys with the values its shipped .dist carries.
 DUNGEON_MAPS_CONF_DEFAULTS=(
     "DungeonMaps.Enable=1"
-    "DungeonMaps.MapItemEntry=92000"
     "DungeonMaps.ReturnItemEntry=92001"
+    "DungeonMaps.ScalingEnable=1"
+    "DungeonMaps.LootScalingEnable=1"
+    "DungeonMaps.BossSatchelEnable=1"
     "DungeonMaps.Debug=0"
 )
 # mod-hunter-killer's conf keys with the values its shipped .dist carries.
@@ -333,9 +335,9 @@ dungeon_maps_value_ok() {   # dungeon_maps_value_ok KEY VALUE - true when VALUE 
     local key="$1" val="$2"
     case "$val" in ''|*[!0-9]*) return 1 ;; esac
     case "$key" in
-        DungeonMaps.Enable|DungeonMaps.Debug)
+        DungeonMaps.Enable|DungeonMaps.Debug|DungeonMaps.ScalingEnable|DungeonMaps.LootScalingEnable|DungeonMaps.BossSatchelEnable)
             [ "$val" -eq 0 ] || [ "$val" -eq 1 ] ;;
-        DungeonMaps.MapItemEntry|DungeonMaps.ReturnItemEntry)
+        DungeonMaps.ReturnItemEntry)
             [ "$val" -ge 1 ] && [ "$val" -le 10000000 ] ;;
         *) return 1 ;;
     esac
@@ -653,7 +655,7 @@ wc_write_all() {
     if [ -f "$WC_CONF_DIR/modules/mod-dungeon-maps.conf.dist" ] || [ -f "$WC_CONF_DIR/modules/mod-dungeon-maps.conf" ]; then
         dm="$(wc_conf_pair "$WC_CONF_DIR" modules/mod-dungeon-maps)"
         conf_defaults "$dm" dungeon_maps_value_ok mod-dungeon-maps.conf "${DUNGEON_MAPS_CONF_DEFAULTS[@]}"
-        wc_log "mod-dungeon-maps.conf: Enable=$(wc_get_conf "$dm" DungeonMaps.Enable) MapItem=$(wc_get_conf "$dm" DungeonMaps.MapItemEntry) ReturnItem=$(wc_get_conf "$dm" DungeonMaps.ReturnItemEntry)"
+        wc_log "mod-dungeon-maps.conf: Enable=$(wc_get_conf "$dm" DungeonMaps.Enable) ReturnItem=$(wc_get_conf "$dm" DungeonMaps.ReturnItemEntry) Scaling=$(wc_get_conf "$dm" DungeonMaps.ScalingEnable) Loot=$(wc_get_conf "$dm" DungeonMaps.LootScalingEnable) Satchel=$(wc_get_conf "$dm" DungeonMaps.BossSatchelEnable)"
     else
         wc_warn "no $WC_CONF_DIR/modules/mod-dungeon-maps.conf.dist - the artifact was built without the module, dungeon maps are unavailable"
     fi

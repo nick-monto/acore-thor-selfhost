@@ -1,21 +1,10 @@
 /*
  * mod-dungeon-maps - implementation.
  *
- * Phase 3: load the Deadmines definition, persist per-item return records in
- * the characters database, and handle the two custom items through their
- * stock Hearthstone spell cast.
- *
- * Both items borrow duplicate stock spell 54318 for the ten-second cast bar and
- * visual 220; stock spell 8690 is untouched. The map item opens an add-on role
- * selection frame first and starts the cast only after every party member
- * chooses; the return item validates before the cast starts. The spell script
- * bound to 54318 runs only when the cast item is one of our two items.
- *
- * Map use opens a role-selection frame for every online party member. Once all
- * members choose Tank, Healer or Damage, the map owner starts the cast. On
- * cast completion the map allocates a fresh Deadmines instance, binds the
- * party temporarily, creates per-member return items, and teleports the party
- * to the configured entrance. Creature scaling is a later phase.
+ * Item-keyed dungeon definitions, role selection through the companion add-on,
+ * fresh instance creation, per-player return items, party/role-aware creature
+ * scaling, level-appropriate loot replacement, and required-boss tracking with
+ * per-boss satchel rewards.
  */
 
 #include "dungeon_maps.h"
@@ -24,12 +13,14 @@
 #include <ctime>
 #include <map>
 #include <mutex>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "Chat.h"
 #include "Config.h"
+#include "Creature.h"
 #include "DatabaseEnv.h"
 #include "DBCEnums.h"
 #include "DBCStores.h"
@@ -37,13 +28,16 @@
 #include "GroupReference.h"
 #include "InstanceSaveMgr.h"
 #include "Item.h"
+#include "ItemTemplate.h"
 #include "LFGMgr.h"
+#include "LootMgr.h"
 #include "Log.h"
 #include "Map.h"
 #include "MapMgr.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
 #include "Player.h"
+#include "Random.h"
 #include "ScriptMgr.h"
 #include "Spell.h"
 #include "SpellInfo.h"
@@ -52,8 +46,28 @@
 
 namespace
 {
+    struct DungeonRun
+    {
+        std::string Key;
+        uint32 MapId = 0;
+        uint32 InstanceId = 0;
+        uint8 EffectiveLevel = 1;
+        uint8 PartySize = 0;
+        uint8 Tanks = 0;
+        uint8 Healers = 0;
+        uint8 Damages = 0;
+        std::set<uint32> PartyGuids;
+        std::set<uint32> RequiredBosses;
+        std::set<uint32> DefeatedBosses;
+        bool Completed = false;
+    };
+
     DungeonMaps::Config _config;
     std::map<std::string, DungeonMaps::Dungeon> _dungeons;
+    std::map<uint32, std::string> _itemToKey;
+    std::map<std::pair<uint32, uint32>, DungeonRun> _runs;
+    std::mutex _runsMutex;
+    std::map<std::pair<uint8, uint8>, std::vector<uint32>> _lootPools;
 }
 
 namespace DungeonMaps
@@ -66,18 +80,21 @@ namespace DungeonMaps
     void LoadConfig()
     {
         _config.Enable = sConfigMgr->GetOption<bool>("DungeonMaps.Enable", true);
-        _config.MapItemEntry = sConfigMgr->GetOption<uint32>("DungeonMaps.MapItemEntry", 92000);
         _config.ReturnItemEntry = sConfigMgr->GetOption<uint32>("DungeonMaps.ReturnItemEntry", 92001);
+        _config.ScalingEnable = sConfigMgr->GetOption<bool>("DungeonMaps.ScalingEnable", true);
+        _config.LootScalingEnable = sConfigMgr->GetOption<bool>("DungeonMaps.LootScalingEnable", true);
+        _config.BossSatchelEnable = sConfigMgr->GetOption<bool>("DungeonMaps.BossSatchelEnable", true);
         _config.Debug = sConfigMgr->GetOption<bool>("DungeonMaps.Debug", false);
     }
 
     void LoadData()
     {
         _dungeons.clear();
+        _itemToKey.clear();
 
         QueryResult result = WorldDatabase.Query(
-            "SELECT `dungeon_key`, `name`, `map_id`, `entrance_x`, `entrance_y`, `entrance_z`, "
-            "`entrance_o`, `reference_level`, `enabled` "
+            "SELECT `dungeon_key`, `name`, `item_entry`, `map_id`, `entrance_x`, `entrance_y`, "
+            "`entrance_z`, `entrance_o`, `reference_level`, `enabled` "
             "FROM `mod_dungeon_maps_dungeon` ORDER BY `dungeon_key`");
         if (!result)
         {
@@ -92,27 +109,105 @@ namespace DungeonMaps
             Dungeon dungeon;
             dungeon.Key = fields[0].Get<std::string>();
             dungeon.Name = fields[1].Get<std::string>();
-            dungeon.MapId = fields[2].Get<uint32>();
-            dungeon.EntranceX = fields[3].Get<float>();
-            dungeon.EntranceY = fields[4].Get<float>();
-            dungeon.EntranceZ = fields[5].Get<float>();
-            dungeon.EntranceO = fields[6].Get<float>();
-            dungeon.ReferenceLevel = static_cast<uint8>(fields[7].Get<uint32>());
-            dungeon.Enabled = fields[8].Get<uint8>() != 0;
+            dungeon.ItemEntry = fields[2].Get<uint32>();
+            dungeon.MapId = fields[3].Get<uint32>();
+            dungeon.EntranceX = fields[4].Get<float>();
+            dungeon.EntranceY = fields[5].Get<float>();
+            dungeon.EntranceZ = fields[6].Get<float>();
+            dungeon.EntranceO = fields[7].Get<float>();
+            dungeon.ReferenceLevel = static_cast<uint8>(fields[8].Get<uint32>());
+            dungeon.Enabled = fields[9].Get<uint8>() != 0;
 
-            if (dungeon.Key.empty() || dungeon.MapId == 0 || dungeon.ReferenceLevel == 0 ||
-                dungeon.ReferenceLevel > 80)
+            if (dungeon.Key.empty() || dungeon.ItemEntry == 0 || dungeon.MapId == 0 ||
+                dungeon.ReferenceLevel == 0 || dungeon.ReferenceLevel > 80)
             {
                 LOG_ERROR("module",
-                          "mod-dungeon-maps: skipping invalid dungeon row '{}' (map {}, reference level {})",
-                          dungeon.Key, dungeon.MapId, dungeon.ReferenceLevel);
+                          "mod-dungeon-maps: skipping invalid dungeon row '{}' (item {}, map {}, reference level {})",
+                          dungeon.Key, dungeon.ItemEntry, dungeon.MapId, dungeon.ReferenceLevel);
                 continue;
             }
 
+            if (_itemToKey.count(dungeon.ItemEntry))
+            {
+                LOG_ERROR("module",
+                          "mod-dungeon-maps: skipping dungeon '{}' because item {} is already mapped",
+                          dungeon.Key, dungeon.ItemEntry);
+                continue;
+            }
+
+            if (!sObjectMgr->GetItemTemplate(dungeon.ItemEntry))
+            {
+                LOG_ERROR("module",
+                          "mod-dungeon-maps: skipping dungeon '{}' because item {} does not exist",
+                          dungeon.Key, dungeon.ItemEntry);
+                continue;
+            }
+
+            _itemToKey.emplace(dungeon.ItemEntry, dungeon.Key);
             _dungeons.emplace(dungeon.Key, dungeon);
         } while (result->NextRow());
 
+        if (QueryResult bossResult = WorldDatabase.Query(
+                "SELECT `dungeon_key`, `boss_entry` FROM `mod_dungeon_maps_boss` ORDER BY `dungeon_key`, `boss_entry`"))
+        {
+            do
+            {
+                Field* fields = bossResult->Fetch();
+                std::string const key = fields[0].Get<std::string>();
+                uint32 const bossEntry = fields[1].Get<uint32>();
+                auto it = _dungeons.find(key);
+                if (it == _dungeons.end())
+                {
+                    LOG_WARN("module", "mod-dungeon-maps: boss {} references unknown dungeon '{}'",
+                             bossEntry, key);
+                    continue;
+                }
+                if (!bossEntry || !sObjectMgr->GetCreatureTemplate(bossEntry))
+                {
+                    LOG_WARN("module", "mod-dungeon-maps: dungeon '{}' references missing boss {}",
+                             key, bossEntry);
+                    continue;
+                }
+                it->second.Bosses.push_back(bossEntry);
+            } while (bossResult->NextRow());
+        }
+
         LOG_INFO("module", "mod-dungeon-maps: loaded {} dungeon definition(s)", _dungeons.size());
+    }
+
+    void LoadLootPools()
+    {
+        _lootPools.clear();
+
+        QueryResult result = WorldDatabase.Query(
+            "SELECT `bracket`, `quality`, `item_id` FROM `mod_dungeon_maps_pool` "
+            "ORDER BY `bracket`, `quality`, `item_id`");
+        if (!result)
+        {
+            LOG_WARN("module", "mod-dungeon-maps: mod_dungeon_maps_pool is empty; loot scaling disabled");
+            return;
+        }
+
+        static std::map<std::string, uint8> const qualityIndex =
+        {
+            {"common", 0}, {"uncommon", 1}, {"rare", 2}, {"epic", 3}
+        };
+
+        do
+        {
+            Field* fields = result->Fetch();
+            uint8 const bracket = fields[0].Get<uint8>();
+            std::string const quality = fields[1].Get<std::string>();
+            uint32 const itemId = fields[2].Get<uint32>();
+            auto const qit = qualityIndex.find(quality);
+            if (bracket == 0 || bracket > 16 || qit == qualityIndex.end() || !itemId)
+                continue;
+            if (!sObjectMgr->GetItemTemplate(itemId))
+                continue;
+            _lootPools[{bracket, qit->second}].push_back(itemId);
+        } while (result->NextRow());
+
+        LOG_INFO("module", "mod-dungeon-maps: loaded {} loot pool(s)", _lootPools.size());
     }
 
     void EnsureSchema()
@@ -139,14 +234,25 @@ namespace DungeonMaps
         auto it = _dungeons.find(key);
         return it == _dungeons.end() ? nullptr : &it->second;
     }
+
+    Dungeon const* FindDungeonByItem(uint32_t itemEntry)
+    {
+        auto keyIt = _itemToKey.find(itemEntry);
+        if (keyIt == _itemToKey.end())
+            return nullptr;
+        return FindDungeon(keyIt->second);
+    }
 }
 
 namespace
 {
-     constexpr uint32 kMaxPartySize = 5;
-    constexpr char const* kDungeonKey = "deadmines";
+    constexpr uint32 kMaxPartySize = 5;
     constexpr char const* kAddonPrefix = "DMAP";
     constexpr uint32 kRoleSelectionTimeoutSeconds = 180;
+    constexpr uint32 kLootBagBaseEntry = 91000;
+    constexpr uint32 kLootBagTiers = 4;
+    constexpr uint32 kLootBagBrackets = 16;
+    constexpr uint32 kLootBagFineTier = 2;
 
     struct ReturnRecord
     {
@@ -267,7 +373,96 @@ namespace
             itemGuid, ownerGuid);
     }
 
-    bool BuildPartyPlans(Player* user, std::vector<PartyMemberPlan>& plans,
+    void RegisterRun(DungeonMaps::Dungeon const& dungeon, uint32 instanceId,
+                     std::vector<PartyMemberPlan> const& plans)
+    {
+        DungeonRun run;
+        run.Key = dungeon.Key;
+        run.MapId = dungeon.MapId;
+        run.InstanceId = instanceId;
+        run.PartySize = static_cast<uint8>(plans.size());
+
+        uint32 levelSum = 0;
+        for (PartyMemberPlan const& plan : plans)
+        {
+            levelSum += plan.Member->GetLevel();
+            run.PartyGuids.insert(plan.Member->GetGUID().GetCounter());
+            switch (plan.Role)
+            {
+                case lfg::PLAYER_ROLE_TANK:
+                    ++run.Tanks;
+                    break;
+                case lfg::PLAYER_ROLE_HEALER:
+                    ++run.Healers;
+                    break;
+                case lfg::PLAYER_ROLE_DAMAGE:
+                    ++run.Damages;
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        if (!plans.empty())
+            run.EffectiveLevel = static_cast<uint8>(std::clamp<uint32>(levelSum / plans.size(), 1, 80));
+        for (uint32 bossEntry : dungeon.Bosses)
+            run.RequiredBosses.insert(bossEntry);
+
+        std::lock_guard<std::mutex> lock(_runsMutex);
+        _runs[{run.MapId, run.InstanceId}] = std::move(run);
+    }
+
+    void UnregisterRun(uint32 mapId, uint32 instanceId)
+    {
+        std::lock_guard<std::mutex> lock(_runsMutex);
+        _runs.erase({mapId, instanceId});
+    }
+
+    bool GetRun(uint32 mapId, uint32 instanceId, DungeonRun& run)
+    {
+        std::lock_guard<std::mutex> lock(_runsMutex);
+        auto it = _runs.find({mapId, instanceId});
+        if (it == _runs.end())
+            return false;
+        run = it->second;
+        return true;
+    }
+
+    uint8 LevelBracket(uint8 level)
+    {
+        if (level <= 1)
+            return 1;
+        return std::min<uint8>(static_cast<uint8>(kLootBagBrackets),
+                               static_cast<uint8>((level - 1) / 5 + 1));
+    }
+
+    uint32 SatchelItemForLevel(uint8 level)
+    {
+        uint8 const bracket = LevelBracket(level);
+        uint32 const fineEntry = kLootBagBaseEntry + (bracket - 1) * kLootBagTiers + kLootBagFineTier;
+        if (sObjectMgr->GetItemTemplate(fineEntry))
+            return fineEntry;
+
+        // The loot-bag custom SQL is optional on an older realm; fall back to
+        // the stock leveling satchels so boss rewards still land.
+        static constexpr uint32 stockSatchels[] = {51999, 52000, 52001, 52002, 52003, 52004, 52005};
+        uint8 index = 6;
+        if (level <= 29)
+            index = 0;
+        else if (level <= 40)
+            index = 1;
+        else if (level <= 49)
+            index = 2;
+        else if (level <= 56)
+            index = 3;
+        else if (level <= 61)
+            index = 4;
+        else if (level <= 65)
+            index = 5;
+        return stockSatchels[index];
+    }
+
+    bool BuildPartyPlans(Player* user, uint32 mapItemEntry, std::vector<PartyMemberPlan>& plans,
                          DungeonMaps::Dungeon const*& dungeon, std::string& reason,
                          std::map<ObjectGuid, uint8> const* selectedRoles = nullptr,
                          bool requireRoles = false)
@@ -306,10 +501,10 @@ namespace
             return false;
         }
 
-        dungeon = DungeonMaps::FindDungeon(kDungeonKey);
+        dungeon = DungeonMaps::FindDungeonByItem(mapItemEntry);
         if (!dungeon || !dungeon->Enabled)
         {
-            reason = "The configured dungeon is unavailable.";
+            reason = "This dungeon map is unavailable.";
             return false;
         }
 
@@ -582,16 +777,16 @@ namespace
 
     bool BeginRoleSelection(Player* user, Item* item, std::string& reason)
     {
-        std::vector<PartyMemberPlan> plans;
-        DungeonMaps::Dungeon const* dungeon = nullptr;
-        if (!BuildPartyPlans(user, plans, dungeon, reason))
-            return false;
-
-        if (!item || item->GetEntry() != DungeonMaps::GetConfig().MapItemEntry)
+        if (!item || !DungeonMaps::FindDungeonByItem(item->GetEntry()))
         {
             reason = "This is not a dungeon map.";
             return false;
         }
+
+        std::vector<PartyMemberPlan> plans;
+        DungeonMaps::Dungeon const* dungeon = nullptr;
+        if (!BuildPartyPlans(user, item->GetEntry(), plans, dungeon, reason))
+            return false;
 
         PendingRoleSelection pending;
         pending.OwnerGuid = user->GetGUID();
@@ -647,7 +842,7 @@ namespace
 
         std::vector<PartyMemberPlan> plans;
         DungeonMaps::Dungeon const* dungeon = nullptr;
-        if (!BuildPartyPlans(owner, plans, dungeon, reason, &selection.Roles, true))
+        if (!BuildPartyPlans(owner, selection.MapItemEntry, plans, dungeon, reason, &selection.Roles, true))
             return false;
 
         SpellCastResult const result = owner->CastSpell(
@@ -759,7 +954,7 @@ namespace
 
     bool ExecuteMapItemUse(Player* user, Item* item, Spell* spell)
     {
-        if (!item || item->GetEntry() != DungeonMaps::GetConfig().MapItemEntry)
+        if (!item || !DungeonMaps::FindDungeonByItem(item->GetEntry()))
         {
             Notify(user, "This is not a dungeon map.");
             return false;
@@ -775,7 +970,7 @@ namespace
         std::string reason;
         std::vector<PartyMemberPlan> plans;
         DungeonMaps::Dungeon const* dungeon = nullptr;
-        if (!BuildPartyPlans(user, plans, dungeon, reason, &selectedRoles, true))
+        if (!BuildPartyPlans(user, item->GetEntry(), plans, dungeon, reason, &selectedRoles, true))
         {
             Notify(user, reason);
             return false;
@@ -860,9 +1055,12 @@ namespace
             bound.push_back(target);
         }
 
+        RegisterRun(*dungeon, instanceId, plans);
+
         Map* instanceMap = sMapMgr->CreateMap(dungeon->MapId, user);
         if (!instanceMap || instanceMap->GetInstanceId() != instanceId)
         {
+            UnregisterRun(dungeon->MapId, instanceId);
             RollbackBindings(bound, dungeon->MapId, save);
             Notify(user, "Could not create a fresh instance of " + dungeon->Name + ".");
             return false;
@@ -872,6 +1070,7 @@ namespace
         {
             if (sMapMgr->PlayerCannotEnter(dungeon->MapId, plan.Member, false) != Map::CAN_ENTER)
             {
+                UnregisterRun(dungeon->MapId, instanceId);
                 RollbackBindings(bound, dungeon->MapId, save);
                 Notify(user, "A party member cannot enter " + dungeon->Name + " right now.");
                 return false;
@@ -888,6 +1087,7 @@ namespace
             if (!returnItem)
             {
                 DestroyReturnItems(created);
+                UnregisterRun(dungeon->MapId, instanceId);
                 RollbackBindings(bound, dungeon->MapId, save);
                 Notify(user, "Could not create a return item for every party member; the map was not used.");
                 return false;
@@ -941,6 +1141,7 @@ namespace
         if (teleported == 0)
         {
             DestroyReturnItems(created);
+            UnregisterRun(dungeon->MapId, instanceId);
             RollbackBindings(bound, dungeon->MapId, save);
             if (!user->AddItem(mapEntryId, 1))
                 LOG_ERROR("module", "mod-dungeon-maps: could not refund dungeon map {} to {}",
@@ -1031,6 +1232,22 @@ namespace
         return true;
     }
 
+    void NotifyRunPlayers(Map* map, DungeonRun const& run, std::string const& message)
+    {
+        if (!map || message.empty())
+            return;
+
+        for (MapReference const& ref : map->GetPlayers())
+        {
+            Player* member = ref.GetSource();
+            if (!member || !member->IsInWorld() || member->isDead() ||
+                member->GetInstanceId() != run.InstanceId ||
+                !run.PartyGuids.count(member->GetGUID().GetCounter()))
+                continue;
+            member->SendSystemMessage(message);
+        }
+    }
+
     class DungeonMapItemScript : public ItemScript
     {
     public:
@@ -1048,7 +1265,7 @@ namespace
 
         bool OnRemove(Player* player, Item* item) override
         {
-            if (player && item && item->GetEntry() == DungeonMaps::GetConfig().MapItemEntry)
+            if (player && item && DungeonMaps::FindDungeonByItem(item->GetEntry()))
                 CancelRoleSelection(player->GetGUID(), "");
             return false;
         }
@@ -1063,6 +1280,11 @@ namespace
                                               Player* receiver) override
         {
             return HandleAddonChat(player, type, language, msg, receiver);
+        }
+
+        void OnPlayerCreatureKillCredit(Player* player, Creature* killed) override
+        {
+            DungeonMaps::OnPlayerCreatureKillCredit(player, killed);
         }
     };
 
@@ -1127,7 +1349,7 @@ namespace
                 return;
 
             DungeonMaps::Config const& config = DungeonMaps::GetConfig();
-            bool const isMap = item->GetEntry() == config.MapItemEntry;
+            bool const isMap = DungeonMaps::FindDungeonByItem(item->GetEntry()) != nullptr;
             bool const isReturn = item->GetEntry() == config.ReturnItemEntry;
             if (!isMap && !isReturn)
                 return;
@@ -1141,6 +1363,42 @@ namespace
         void Register() override
         {
             OnCast += SpellCastFn(spell_dungeon_maps_item_cast::HandleCast);
+        }
+    };
+
+    class DungeonMapsMapScript : public AllMapScript
+    {
+    public:
+        DungeonMapsMapScript() : AllMapScript("mod-dungeon-maps-map", { ALLMAPHOOK_ON_DESTROY_MAP }) { }
+
+        void OnDestroyMap(Map* map) override
+        {
+            DungeonMaps::OnDestroyMap(map);
+        }
+    };
+
+    class DungeonMapsCreatureScript : public AllCreatureScript
+    {
+    public:
+        DungeonMapsCreatureScript() : AllCreatureScript("mod-dungeon-maps-creature") { }
+
+        void OnCreatureCalculateStatScale(Creature* creature, CreatureStatScale& scale) override
+        {
+            DungeonMaps::OnCreatureCalculateStatScale(creature, scale);
+        }
+    };
+
+    class DungeonMapsLootScript : public MiscScript
+    {
+    public:
+        DungeonMapsLootScript()
+            : MiscScript("mod-dungeon-maps-loot", { MISCHOOK_ON_AFTER_LOOT_TEMPLATE_PROCESS }) { }
+
+        void OnAfterLootTemplateProcess(Loot* loot, LootTemplate const* /*tab*/, LootStore const& store,
+                                        Player* lootOwner, bool /*personal*/, bool /*noEmptyError*/,
+                                        uint16 /*lootMode*/) override
+        {
+            DungeonMaps::OnAfterLootTemplateProcess(loot, store, lootOwner);
         }
     };
 
@@ -1163,6 +1421,7 @@ namespace
         void OnBeforeWorldInitialized() override
         {
             DungeonMaps::LoadData();
+            DungeonMaps::LoadLootPools();
         }
 
         void OnStartup() override
@@ -1172,6 +1431,205 @@ namespace
     };
 }
 
+namespace DungeonMaps
+{
+    void OnDestroyMap(Map* map)
+    {
+        if (!map)
+            return;
+        UnregisterRun(map->GetId(), map->GetInstanceId());
+    }
+
+    void OnCreatureCalculateStatScale(Creature* creature, CreatureStatScale& scale)
+    {
+        if (!_config.Enable || !_config.ScalingEnable || !creature ||
+            creature->IsPet() || creature->IsGuardian() || creature->IsTotem())
+            return;
+
+        Map* map = creature->FindMap();
+        if (!map || !map->IsDungeon() || !creature->IsHostileToPlayers())
+            return;
+
+        DungeonRun run;
+        if (!GetRun(map->GetId(), map->GetInstanceId(), run) || !run.EffectiveLevel)
+            return;
+
+        static constexpr float healthByParty[] = {0.0f, 0.45f, 0.60f, 0.75f, 0.88f, 1.0f};
+        static constexpr float damageByParty[] = {0.0f, 0.40f, 0.55f, 0.70f, 0.85f, 1.0f};
+        uint32 const partySize = std::clamp<uint32>(run.PartySize, 1u, kMaxPartySize);
+        float health = healthByParty[partySize];
+        float damage = damageByParty[partySize];
+        if (!run.Healers)
+            damage *= 0.90f;
+        if (!run.Tanks)
+            health *= 0.90f;
+
+        scale.level = run.EffectiveLevel;
+        scale.health = health;
+        scale.mana = health;
+        scale.damage = damage;
+        scale.armor = 1.0f;
+        scale.spellDamage = damage;
+        scale.healing = damage;
+    }
+
+    void OnAfterLootTemplateProcess(Loot* loot, LootStore const& store, Player* lootOwner)
+    {
+        if (!_config.Enable || !_config.LootScalingEnable || !loot || !lootOwner ||
+            &store != &LootTemplates_Creature || _lootPools.empty())
+            return;
+
+        Map* map = lootOwner->GetMap();
+        if (!map || !map->IsDungeon())
+            return;
+
+        Creature* creature = ObjectAccessor::GetCreature(*lootOwner, loot->sourceWorldObjectGUID);
+        if (!creature || !creature->IsHostileToPlayers())
+            return;
+
+        DungeonRun run;
+        if (!GetRun(map->GetId(), map->GetInstanceId(), run) || !run.EffectiveLevel)
+            return;
+
+        uint8 const bracket = LevelBracket(run.EffectiveLevel);
+
+        std::vector<LootItem> kept;
+        kept.reserve(loot->items.size());
+        for (LootItem const& item : loot->items)
+        {
+            ItemTemplate const* proto = sObjectMgr->GetItemTemplate(item.itemid);
+            if (!proto || (proto->Class != ITEM_CLASS_WEAPON && proto->Class != ITEM_CLASS_ARMOR))
+                kept.push_back(item);
+        }
+        loot->items.swap(kept);
+        for (size_t i = 0; i < loot->items.size(); ++i)
+            loot->items[i].itemIndex = static_cast<uint32>(i);
+
+        loot->unlootedCount = 0;
+        for (LootItem const& item : loot->items)
+        {
+            ItemTemplate const* proto = sObjectMgr->GetItemTemplate(item.itemid);
+            if (!item.needs_quest && item.conditions.empty() && proto &&
+                !proto->HasFlag(ITEM_FLAG_MULTI_DROP))
+                ++loot->unlootedCount;
+        }
+
+        auto addQuality = [&loot, bracket](uint8 quality, uint8 rolls, float chance)
+        {
+            if (frand(0.0f, 100.0f) >= chance)
+                return;
+
+            auto const it = _lootPools.find({bracket, quality});
+            if (it == _lootPools.end() || it->second.empty())
+                return;
+
+            for (uint8 i = 0; i < rolls; ++i)
+            {
+                uint32 const itemId = it->second[urand(0, static_cast<uint32>(it->second.size() - 1))];
+                LootStoreItem storeItem(itemId, 0, 100.0f, false, LOOT_MODE_DEFAULT, 0, 1, 1);
+                loot->AddItem(storeItem);
+            }
+        };
+
+        switch (creature->GetCreatureTemplate()->rank)
+        {
+            case CREATURE_ELITE_ELITE:
+                addQuality(1, 1, 60.0f);
+                addQuality(0, 1, 25.0f);
+                break;
+            case CREATURE_ELITE_RAREELITE:
+                addQuality(2, 1, 75.0f);
+                addQuality(1, 1, 75.0f);
+                break;
+            case CREATURE_ELITE_RARE:
+                addQuality(2, 1, 50.0f);
+                addQuality(1, 1, 50.0f);
+                break;
+            case CREATURE_ELITE_WORLDBOSS:
+                addQuality(3, 1, 35.0f);
+                addQuality(2, 1, 100.0f);
+                addQuality(1, 1, 100.0f);
+                break;
+            default:
+                addQuality(0, 1, 35.0f);
+                break;
+        }
+    }
+
+    void OnPlayerCreatureKillCredit(Player* player, Creature* killed)
+    {
+        if (!_config.Enable || !_config.BossSatchelEnable || !player || !killed)
+            return;
+
+        Map* map = killed->GetMap();
+        if (!map || !map->IsDungeon())
+            return;
+
+        uint32 const bossEntry = killed->GetEntry();
+        DungeonRun run;
+        bool justCompleted = false;
+        {
+            std::lock_guard<std::mutex> lock(_runsMutex);
+            auto it = _runs.find({map->GetId(), map->GetInstanceId()});
+            if (it == _runs.end())
+                return;
+            if (!it->second.PartyGuids.count(player->GetGUID().GetCounter()))
+                return;
+            if (!it->second.RequiredBosses.count(bossEntry))
+                return;
+            if (!it->second.DefeatedBosses.insert(bossEntry).second)
+                return;
+            if (!it->second.Completed &&
+                it->second.DefeatedBosses.size() >= it->second.RequiredBosses.size())
+            {
+                it->second.Completed = true;
+                justCompleted = true;
+            }
+            run = it->second;
+        }
+
+        CreatureTemplate const* creatureTemplate = sObjectMgr->GetCreatureTemplate(bossEntry);
+        std::string const bossName = creatureTemplate ? creatureTemplate->Name : "Boss";
+        uint32 const satchelEntry = SatchelItemForLevel(run.EffectiveLevel);
+        if (!sObjectMgr->GetItemTemplate(satchelEntry))
+        {
+            LOG_ERROR("module", "mod-dungeon-maps: satchel item {} does not exist", satchelEntry);
+            return;
+        }
+
+        std::string const progress = std::to_string(run.DefeatedBosses.size()) + "/" +
+                                     std::to_string(run.RequiredBosses.size());
+        for (MapReference const& ref : map->GetPlayers())
+        {
+            Player* member = ref.GetSource();
+            if (!member || !member->IsInWorld() ||
+                member->GetInstanceId() != run.InstanceId ||
+                !run.PartyGuids.count(member->GetGUID().GetCounter()))
+                continue;
+
+            ItemPosCountVec dest;
+            if (member->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, satchelEntry, 1) != EQUIP_ERR_OK)
+            {
+                Notify(member, "Your bags are full; the boss satchel was not delivered.");
+                continue;
+            }
+
+            if (Item* satchel = member->StoreNewItem(dest, satchelEntry, true))
+            {
+                member->SendNewItem(satchel, 1, true, false);
+                Notify(member, bossName + " defeated (" + progress + "). You receive a Fine Satchel.");
+            }
+        }
+
+        if (justCompleted)
+        {
+            Dungeon const* dungeon = FindDungeon(run.Key);
+            NotifyRunPlayers(map, run, "Dungeon map complete: " +
+                                         (dungeon ? dungeon->Name : run.Key) + ".");
+        }
+    }
+}
+
 void AddDungeonMapsScripts()
 {
     new DungeonMapsWorldScript();
@@ -1179,5 +1637,8 @@ void AddDungeonMapsScripts()
     new DungeonReturnItemScript();
     new DungeonMapsPlayerScript();
     new DungeonMapsSpellCancelScript();
+    new DungeonMapsMapScript();
+    new DungeonMapsCreatureScript();
+    new DungeonMapsLootScript();
     RegisterSpellScript(spell_dungeon_maps_item_cast);
 }

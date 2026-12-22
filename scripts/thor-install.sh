@@ -2462,7 +2462,7 @@ run_checks() {   # run_checks FIX(0|1)
             elif ! dungeon_maps_value_ok "$dm_key" "$dm_val"; then dm_bad="$dm_bad $dm_key=$dm_val"; fi
         done
         if [ -z "$dm_bad" ] && [ -z "$dm_absent" ]; then
-            ok "mod-dungeon-maps.conf: Enable=$(conf_get "$dm" DungeonMaps.Enable) MapItem=$(conf_get "$dm" DungeonMaps.MapItemEntry) ReturnItem=$(conf_get "$dm" DungeonMaps.ReturnItemEntry)"
+            ok "mod-dungeon-maps.conf: Enable=$(conf_get "$dm" DungeonMaps.Enable) ReturnItem=$(conf_get "$dm" DungeonMaps.ReturnItemEntry) Scaling=$(conf_get "$dm" DungeonMaps.ScalingEnable) Loot=$(conf_get "$dm" DungeonMaps.LootScalingEnable) Satchel=$(conf_get "$dm" DungeonMaps.BossSatchelEnable)"
         else
             if [ -n "$dm_bad" ]; then bad "mod-dungeon-maps.conf: unusable value(s):$dm_bad"; fi
             if [ -n "$dm_absent" ]; then bad "mod-dungeon-maps.conf: key(s) the live file predates:$dm_absent (the artifact ships them; --repair appends the shipped defaults)"; fi

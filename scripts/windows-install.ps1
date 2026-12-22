@@ -329,8 +329,10 @@ $FactionInvasionConfDefaults = @(
 # mod-dungeon-maps's conf keys with the values its shipped .dist carries.
 $DungeonMapsConfDefaults = @(
     'DungeonMaps.Enable=1'
-    'DungeonMaps.MapItemEntry=92000'
     'DungeonMaps.ReturnItemEntry=92001'
+    'DungeonMaps.ScalingEnable=1'
+    'DungeonMaps.LootScalingEnable=1'
+    'DungeonMaps.BossSatchelEnable=1'
     'DungeonMaps.Debug=0'
 )
 
@@ -1378,10 +1380,10 @@ function Test-DungeonMapsValueOk {
     if ($Value -notmatch '^[0-9]+$') { return $false }
     $n = [int64]$Value
     switch -CaseSensitive ($Key) {
-        { $_ -in @('DungeonMaps.Enable', 'DungeonMaps.Debug') } {
+        { $_ -in @('DungeonMaps.Enable', 'DungeonMaps.Debug', 'DungeonMaps.ScalingEnable', 'DungeonMaps.LootScalingEnable', 'DungeonMaps.BossSatchelEnable') } {
             return ($n -eq 0 -or $n -eq 1)
         }
-        { $_ -in @('DungeonMaps.MapItemEntry', 'DungeonMaps.ReturnItemEntry') } {
+        'DungeonMaps.ReturnItemEntry' {
             return ($n -ge 1 -and $n -le 10000000)
         }
         default { return $false }
@@ -2352,9 +2354,10 @@ function Write-Configs {
         $dm = Get-ConfPair 'modules\mod-dungeon-maps'
         Set-ConfDefaults -File $dm -Check { param($k, $v) Test-DungeonMapsValueOk -Key $k -Value $v } `
             -Label 'mod-dungeon-maps.conf' -Defaults $DungeonMapsConfDefaults
-        Log ("mod-dungeon-maps.conf: Enable={0} MapItem={1} ReturnItem={2}" -f `
-            (Get-Conf $dm 'DungeonMaps.Enable'), (Get-Conf $dm 'DungeonMaps.MapItemEntry'), `
-            (Get-Conf $dm 'DungeonMaps.ReturnItemEntry'))
+        Log ("mod-dungeon-maps.conf: Enable={0} ReturnItem={1} Scaling={2} Loot={3} Satchel={4}" -f `
+            (Get-Conf $dm 'DungeonMaps.Enable'), (Get-Conf $dm 'DungeonMaps.ReturnItemEntry'), `
+            (Get-Conf $dm 'DungeonMaps.ScalingEnable'), (Get-Conf $dm 'DungeonMaps.LootScalingEnable'), `
+            (Get-Conf $dm 'DungeonMaps.BossSatchelEnable'))
     } else {
         Warn "no $moduleConf\mod-dungeon-maps.conf.dist - the artifact was built without the module, dungeon maps are unavailable"
     }
@@ -3690,9 +3693,10 @@ function Invoke-Checks {
             elseif (-not (Test-DungeonMapsValueOk -Key $key -Value $value)) { $dmBad += ("{0}={1}" -f $key, $value) }
         }
         if ($dmAbsent.Count -eq 0 -and $dmBad.Count -eq 0) {
-            Ok ("mod-dungeon-maps.conf: Enable={0} MapItem={1} ReturnItem={2}" -f `
-                (Get-Conf $dm 'DungeonMaps.Enable'), (Get-Conf $dm 'DungeonMaps.MapItemEntry'), `
-                (Get-Conf $dm 'DungeonMaps.ReturnItemEntry'))
+            Ok ("mod-dungeon-maps.conf: Enable={0} ReturnItem={1} Scaling={2} Loot={3} Satchel={4}" -f `
+                (Get-Conf $dm 'DungeonMaps.Enable'), (Get-Conf $dm 'DungeonMaps.ReturnItemEntry'), `
+                (Get-Conf $dm 'DungeonMaps.ScalingEnable'), (Get-Conf $dm 'DungeonMaps.LootScalingEnable'), `
+                (Get-Conf $dm 'DungeonMaps.BossSatchelEnable'))
         } else {
             if ($dmBad.Count -gt 0) { Bad ("mod-dungeon-maps.conf: unusable value(s): {0}" -f ($dmBad -join ' ')) }
             if ($dmAbsent.Count -gt 0) { Bad ("mod-dungeon-maps.conf: key(s) the live file predates: {0} (-Repair appends the shipped defaults)" -f ($dmAbsent -join ' ')) }

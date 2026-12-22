@@ -2,7 +2,8 @@
 -- script. Spell 8690 (real Hearthstone) is untouched. Delete any binding left
 -- by the earlier 8690 build before inserting the current one.
 --
--- The script only changes casts whose cast item is 92000 or 92001.
+-- The script only changes casts whose cast item is a configured dungeon map
+-- item or the return item 92001.
 
 DELETE FROM `spell_script_names`
 WHERE `spell_id` = 8690

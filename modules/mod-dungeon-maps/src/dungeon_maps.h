@@ -1,11 +1,9 @@
 /*
  * mod-dungeon-maps - shared declarations.
  *
- * Phase 3: configuration, the Deadmines dungeon definition loaded from
- * `mod_dungeon_maps_dungeon`, the characters return-record table, fresh
- * instance creation and party entry, add-on role selection, and the duplicate
- * Hearthstone spell id shared by the map and return items.
- * Creature scaling remains a later phase.
+ * Item-keyed dungeon definitions, fresh instance creation, party entry,
+ * party/role-aware creature scaling, level-appropriate loot replacement, and
+ * required-boss tracking with per-boss satchel rewards.
  */
 
 #ifndef MOD_DUNGEON_MAPS_H
@@ -13,6 +11,14 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
+
+class Creature;
+class Loot;
+class LootStore;
+class Map;
+class Player;
+struct CreatureStatScale;
 
 namespace DungeonMaps
 {
@@ -24,8 +30,10 @@ namespace DungeonMaps
     struct Config
     {
         bool Enable              = true;
-        uint32_t MapItemEntry    = 92000;
         uint32_t ReturnItemEntry = 92001;
+        bool ScalingEnable       = true;
+        bool LootScalingEnable   = true;
+        bool BossSatchelEnable   = true;
         bool Debug               = false;
     };
 
@@ -33,6 +41,7 @@ namespace DungeonMaps
     {
         std::string Key;
         std::string Name;
+        uint32_t ItemEntry       = 0;
         uint32_t MapId           = 0;
         float EntranceX         = 0.0f;
         float EntranceY         = 0.0f;
@@ -40,13 +49,21 @@ namespace DungeonMaps
         float EntranceO         = 0.0f;
         uint8_t ReferenceLevel  = 0;
         bool Enabled            = false;
+        std::vector<uint32_t> Bosses;
     };
 
     Config& GetConfig();
     void LoadConfig();
     void LoadData();
+    void LoadLootPools();
     void EnsureSchema();
     Dungeon const* FindDungeon(std::string const& key);
+    Dungeon const* FindDungeonByItem(uint32_t itemEntry);
+
+    void OnDestroyMap(Map* map);
+    void OnCreatureCalculateStatScale(Creature* creature, CreatureStatScale& scale);
+    void OnAfterLootTemplateProcess(Loot* loot, LootStore const& store, Player* lootOwner);
+    void OnPlayerCreatureKillCredit(Player* player, Creature* killed);
 }
 
 #endif // MOD_DUNGEON_MAPS_H

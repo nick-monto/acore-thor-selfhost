@@ -148,6 +148,12 @@ jobs:
         # and reuses the loot-bag generator's helpers.
         run: python3 scripts/hunter-killer/gen_hunter_killer.py --core "$GITHUB_WORKSPACE/core" --check
 
+      - name: Check the generated dungeon-maps SQL is what its generator writes
+        # The level-bracket gear pools are committed because the realm applies
+        # them from data/sql/world/base. The generator reuses the loot-bag
+        # generator's helpers and the same pinned core checkout.
+        run: python3 scripts/dungeon-maps/gen_dungeon_maps.py --core "$GITHUB_WORKSPACE/core" --check
+
       - name: No module commits a characters transaction synchronously
         # CharacterDatabase.DirectCommitTransaction runs the transaction on the synchronous
         # characters connection, which never prepares the CONNECTION_ASYNC statements - and
