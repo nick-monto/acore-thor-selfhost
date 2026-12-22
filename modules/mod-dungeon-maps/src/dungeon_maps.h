@@ -20,6 +20,7 @@ class LootStore;
 class Map;
 class Player;
 class Unit;
+class WorldObject;
 struct CreatureStatScale;
 
 namespace DungeonMaps
@@ -33,6 +34,8 @@ namespace DungeonMaps
     {
         bool Enable                   = true;
         uint32_t ReturnItemEntry      = 92001;
+        uint32_t ChestEntry           = 5000200;
+        uint32_t ChestLifetimeSeconds = 600;
         bool ScalingEnable            = true;
         bool LootScalingEnable        = true;
         bool BossSatchelEnable        = true;
@@ -99,13 +102,19 @@ namespace DungeonMaps
     Slice const* FindSlice(std::string const& key);
     Item const* FindItem(uint32_t itemEntry);
 
+    // True when the player is a party member inside an active dungeon-map run.
+    // Used by mod-hardcore and mod-survivor to suspend their death rules while
+    // the character is inside the map.
+    bool IsPlayerInActiveRun(Player* player);
+
     void OnDestroyMap(Map* map);
     void OnPlayerMapChanged(Player* player);
     void OnCreatureCalculateStatScale(Creature* creature, CreatureStatScale& scale);
     void OnAfterLootTemplateProcess(Loot* loot, LootStore const& store, Player* lootOwner);
     void OnBeforeSendLoot(Player* player, Loot* loot);
     void OnCreatureLootReset(Creature* creature);
-    void OnEncounterCompleted(Map* map, uint32_t encounterId);
+    void OnCreatureKilled(Creature* killed);
+    void OnEncounterCompleted(Map* map, uint32_t encounterId, WorldObject* source = nullptr);
     void OnPlayerGiveXP(Player* player, uint32_t& amount, Unit* victim, uint8_t xpSource);
 }
 

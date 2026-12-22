@@ -66,6 +66,11 @@ public:
     // left where it died by mod-survivor's bot path, for whoever plays the ruleset.
     void HandleMercenaryDeath(Player* bot);
 
+    // Called when the core removes a member from a group. A recruited mercenary that was
+    // kicked or left the party ends its contract and is queued out of the server; a release
+    // initiated by this module has already cleared the recruited flag, so it is ignored.
+    void HandleGroupRemoved(ObjectGuid bot);
+
     // Forwards one order to an online mercenary of this player. The verb is the whisper
     // vocabulary playerbots already implements - follow, flee - and is handed to the same
     // entry point a whisper reaches, so a click at the innkeeper and a typed whisper cannot
@@ -127,13 +132,15 @@ private:
 
     // Takes a mercenary out of the owner's party and puts it back on ordinary bot AI: the
     // group membership and the master both outlive a dismissal otherwise, and either one is
-    // enough to keep it following the player it was dismissed from.
-    void ReleaseMercenary(Player* bot);
+    // enough to keep it following the player it was dismissed from. A group-removal hook
+    // passes false because Group::RemoveMember still owns the membership until it returns.
+    void ReleaseMercenary(Player* bot, bool removeFromGroup = true);
     // Logs a mercenary out for good, whatever ended the contract. The owner's holder is the
     // manager that knows it, because that is the one AddPlayerBot put it in.
     void LogoutMercenary(Player* bot, ObjectGuid owner);
-    // Mercenaries that died this tick, logged out once every hook of the death has run.
-    void ProcessDeathLogouts();
+    // Mercenaries queued to leave this tick (death or removal from the party), logged out
+    // once every hook that still holds the Player has run.
+    void ProcessQueuedLogouts();
     // The dismissal timer: a mercenary released from the party leaves the server once its
     // grace has run out.
     void ProcessDismissals();
@@ -174,10 +181,10 @@ private:
         uint32     Due = 0;   // getMSTime() when the bot leaves the server
     };
     std::unordered_map<uint32, MercenaryDismissal> _dismissals;
-    // Mercenaries killed this tick, in death order, waiting for the next update. Their
-    // Player is still held by the rest of Player::Kill and by every other death hook, and
-    // LogoutPlayerBot deletes it, so the logout cannot happen inside the hook.
-    std::vector<ObjectGuid> _deathLogouts;
+    // Mercenaries queued to leave this tick, in order, waiting for the next update. A death
+    // hook still holds its Player, and a group-removal hook runs inside Group::RemoveMember;
+    // LogoutPlayerBot deletes the Player, so the logout cannot happen inside either hook.
+    std::vector<ObjectGuid> _logoutQueue;
 };
 
 #define sMercenaryMgr MercenaryMgr::instance()

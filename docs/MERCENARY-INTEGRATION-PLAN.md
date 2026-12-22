@@ -104,7 +104,7 @@ Mercenary.MaxMercenaries = 2                  # D2
 Mercenary.HireFeePercent = 100          # level^3 copper
 Mercenary.HireFeeHeldPercent = 100      # each mercenary held adds the base fee again
 Mercenary.GearFloorPercent = 85         # the per-mercenary gear ratio's band, and the price band
-Mercenary.GearCapPercent = 150
+Mercenary.GearCapPercent = 120
 Mercenary.LevelWindow = 2               # D1, in levels either way
 Mercenary.GainXP = 0                    # a mercenary is pinned to the level it was hired at
 Mercenary.OfferedPerPage = 12           # gossip carries at most 16 rows per page
@@ -216,8 +216,8 @@ from the **owner** — `GetMixedGearScore(owner, withBags = true, topN = 12)`, t
 owner's twelve best items — times the mercenary's own **gear ratio**, instead of an item level. The ratio
 is drawn per mercenary from the same seed as the level and the spec, triangular with its peak at 100 over
 `[Mercenary.GearFloorPercent, Mercenary.GearCapPercent]`, so one mercenary offered at a level arrives in better gear
-than another and the hire fee says so. With the defaults (85, 150) a mercenary can be a seventh weaker than
-its owner or half again as strong. Item choice is spec-aware
+than another and the hire fee says so. With the defaults (85, 120) a mercenary can be a seventh weaker than
+its owner or a fifth stronger. Item choice is spec-aware
 because `InitEquipment` scores every candidate with `StatsWeightCalculator`, whose collector type
 comes from the AI's strategies (`TankWarriorStrategy` declares `STRATEGY_TYPE_TANK`, and
 `AddDefaultCombatStrategies` picks it from the talent tab) and whose tab comes from

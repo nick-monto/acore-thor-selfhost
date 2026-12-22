@@ -91,8 +91,8 @@ Mercenary.DismissGraceSeconds = 300
 #
 # player_level^3 copper is the **baseline**: the price of a mercenary geared exactly like
 # the player. gear_ratio is that mercenary's own strength in percent of the player's
-# gear score - a mercenary a fifth weaker costs a fifth less, one half again as strong
-# costs half again as much - and it is drawn per mercenary, from the same seed as the
+# gear score - a mercenary a fifth weaker costs a fifth less, one a fifth stronger
+# costs a fifth more - and it is drawn per mercenary, from the same seed as the
 # level and the spec, triangular around 100 and clamped to
 # [Mercenary.GearFloorPercent, Mercenary.GearCapPercent]. Most mercenaries therefore sit near the
 # player's strength and near the baseline price; the picker row says which way each
@@ -130,9 +130,9 @@ Mercenary.HireFeeHeldPercent = 100
 
 # The band a mercenary's gear ratio is drawn from, in percent of the player's gear
 # score. The ratio is both the gear the mercenary is built to and the multiplier on the
-# hire fee, so this is also the band the price moves in: 85 and 150 mean a mercenary can
-# be a seventh weaker than the player for six sevenths of the baseline, or half
-# again as strong for half again the baseline. The draw is triangular with its peak
+# hire fee, so this is also the band the price moves in: 85 and 120 mean a mercenary can
+# be a seventh weaker than the player for six sevenths of the baseline, or a fifth
+# stronger for a fifth more of the baseline. The draw is triangular with its peak
 # at 100, so most mercenaries are near the baseline price and the ends of the band are
 # rare. The gear pass is held to
 # GetMixedGearScore(owner) * ratio / 100 as its per-item score ceiling. Floor 100
@@ -144,9 +144,9 @@ Mercenary.HireFeeHeldPercent = 100
 # so a high ratio buys the same gear as a low one there and only the price differs.
 # Nothing at offer time can tell the two cases apart - the gear does not exist until
 # the mercenary is built.
-# Defaults: 85 and 150
+# Defaults: 85 and 120
 Mercenary.GearFloorPercent = 85
-Mercenary.GearCapPercent = 150
+Mercenary.GearCapPercent = 120
 
 # What the innkeeper charges to repair a mercenary and replace the food, potions,
 # reagents and ammunition it carries, in copper, as a percentage of the player's

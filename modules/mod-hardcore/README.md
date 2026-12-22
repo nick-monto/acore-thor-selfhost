@@ -29,12 +29,14 @@ is final. What "final" means is configurable (`Hardcore.DeathPolicy`):
 - **`delete`** *(destructive, must be explicitly configured)* - the character is kicked and,
   once safely logged out, permanently removed from the database. This cannot be undone.
 
-Every death is logged permanently (character, level, map, zone, timestamp), regardless of
-policy, and can optionally be broadcast server-wide (`Hardcore.AnnounceDeaths`).
+Every Hardcore death outside a suspended dungeon-map run is logged permanently (character,
+level, map, zone, timestamp), regardless of policy, and can optionally be broadcast
+server-wide (`Hardcore.AnnounceDeaths`).
 
-When `mod-survivor` is installed, a Hardcore death also leaves the character's equipped items
-and bags in a lootable container at the death spot, and `.hardcore on` accepts a
-Survivor-flagged character instead of refusing it (see *Pairing with Survivor*).
+When `mod-survivor` is installed, a Hardcore death outside a suspended dungeon-map run also
+leaves the character's equipped items and bags in a lootable container at the death spot,
+and `.hardcore on` accepts a Survivor-flagged character instead of refusing it (see *Pairing
+with Survivor*).
 
 ## Configuration
 
@@ -57,6 +59,9 @@ import, no client patch needed.
 - The death policy in effect for a given character is whatever `Hardcore.DeathPolicy` is set
   to *at the moment it dies*. Changing the setting later does not retroactively change how an
   already-fallen character is handled.
+- Inside an active `mod-dungeon-maps` run, Hardcore death handling is suspended: the character
+  keeps the Hardcore flag, but a death uses the core's normal ghost/resurrection path. The
+  ruleset resumes when the character leaves the instance.
 
 ## Pairing with Survivor
 
@@ -76,9 +81,10 @@ Hardcore, and normal -> Hardcore. A character can only move up.
   gear to a character that can no longer be played; the fallen character is no longer
   Survivor-flagged, so any *other* Survivor-flagged character may loot it.
 
-The cross-check is a plain read of `survivor_flags` / `hardcore_flags` in each module - no
-shared headers, no new build dependency, and a missing table means "not flagged", so either
-module runs alone.
+The Survivor cross-check is a plain read of `survivor_flags` / `hardcore_flags` in each
+module - no shared header for that check, and a missing table means "not flagged", so either
+ruleset runs alone. Hardcore does include `mod-dungeon-maps`' `dungeon_maps.h` for the
+active-run death-suspension query; all modules in this repository build together.
 
 ## Pairing with Self-Found
 

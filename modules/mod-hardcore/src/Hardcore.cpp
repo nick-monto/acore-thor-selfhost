@@ -59,6 +59,8 @@
 // based and applies the same whether the character is human- or bot-controlled.
 #include "Playerbots.h"
 
+#include "../../mod-dungeon-maps/src/dungeon_maps.h"
+
 #include "Hardcore.h"
 
 #include <algorithm>
@@ -302,6 +304,11 @@ namespace Hardcore
         // Not Hardcore, or already processed this death (e.g. a stray second
         // OnPlayerJustDied while already a locked ghost) - nothing to do.
         if (!IsHardcoreGuid(guidLow) || IsFallenGuid(guidLow))
+            return;
+
+        // Dungeon-map runs suspend permadeath: the Hardcore flag is kept, but
+        // this death is handled by the core's normal ghost/resurrection path.
+        if (DungeonMaps::IsPlayerInActiveRun(player))
             return;
 
         Config const& cfg = GetConfig();

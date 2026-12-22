@@ -66,6 +66,8 @@
 #include "PlayerbotFactory.h"
 #include "Playerbots.h"
 
+#include "../../mod-dungeon-maps/src/dungeon_maps.h"
+
 #include "Survivor.h"
 
 #include <algorithm>
@@ -1084,6 +1086,11 @@ namespace Survivor
         if (!cfg.Enable || !player)
             return;
 
+        // Dungeon-map runs suspend the Survivor death rules (including the
+        // Hardcore-death container path): no gear drop and no forced revive.
+        if (DungeonMaps::IsPlayerInActiveRun(player))
+            return;
+
         // A container in a battleground would be unreachable after the match,
         // and the core restores the character at the end of it.
         if (player->InBattleground() || player->InArena())
@@ -1360,7 +1367,8 @@ namespace Survivor
         // swept, where there is nothing left to recover but the ghost is still
         // wrong. The battleground and arena exclusions live in
         // ReviveAtGraveyard.
-        if (player->isDead() && IsFlagged(player))
+        if (player->isDead() && IsFlagged(player) &&
+            !DungeonMaps::IsPlayerInActiveRun(player))
         {
             uint32 guidLow = player->GetGUID().GetCounter();
             TakePendingRevive(guidLow);

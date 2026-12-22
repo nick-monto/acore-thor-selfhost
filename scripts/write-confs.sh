@@ -58,7 +58,7 @@ CREATURE_AFFIXES_CONF_DEFAULTS=(
     "CreatureAffixes.Debug=0"
     "CreatureAffixes.PrefixChance=10"
     "CreatureAffixes.AffixChance=10"
-    "CreatureAffixes.ModifierChanceMultiplier=0.75"
+    "CreatureAffixes.ModifierChanceMultiplier=0.45"
     "CreatureAffixes.SizeChance=10"
     "CreatureAffixes.DropChancePerModifier=0.20"
     "CreatureAffixes.MaxCombinedInfluence=6"
@@ -90,6 +90,8 @@ FACTION_INVASION_CONF_DEFAULTS=(
 DUNGEON_MAPS_CONF_DEFAULTS=(
     "DungeonMaps.Enable=1"
     "DungeonMaps.ReturnItemEntry=92001"
+    "DungeonMaps.ChestEntry=5000200"
+    "DungeonMaps.ChestLifetimeSeconds=600"
     "DungeonMaps.ScalingEnable=1"
     "DungeonMaps.LootScalingEnable=1"
     "DungeonMaps.BossSatchelEnable=1"
@@ -137,7 +139,7 @@ MERCENARY_CONF_DEFAULTS=(
     "Mercenary.HireFeePercent=100"
     "Mercenary.HireFeeHeldPercent=100"
     "Mercenary.GearFloorPercent=85"
-    "Mercenary.GearCapPercent=150"
+    "Mercenary.GearCapPercent=120"
     "Mercenary.ResupplyFeePercent=100"
     "Mercenary.AffinityEnabled=1"
     "Mercenary.AffinityKillPoints=10"
@@ -354,8 +356,10 @@ dungeon_maps_value_ok() {   # dungeon_maps_value_ok KEY VALUE - true when VALUE 
     case "$key" in
         DungeonMaps.Enable|DungeonMaps.Debug|DungeonMaps.ScalingEnable|DungeonMaps.LootScalingEnable|DungeonMaps.BossSatchelEnable|DungeonMaps.QualityEffectsEnable|DungeonMaps.MapDropEnable|DungeonMaps.CompletionRewardEnable)
             [ "$val" -eq 0 ] || [ "$val" -eq 1 ] ;;
-        DungeonMaps.ReturnItemEntry)
+        DungeonMaps.ReturnItemEntry|DungeonMaps.ChestEntry)
             [ "$val" -ge 1 ] && [ "$val" -le 10000000 ] ;;
+        DungeonMaps.ChestLifetimeSeconds)
+            [ "$val" -ge 1 ] && [ "$val" -le 86400 ] ;;
         *) return 1 ;;
     esac
 }

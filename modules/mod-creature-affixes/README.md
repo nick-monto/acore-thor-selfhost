@@ -81,9 +81,9 @@ rows made from two or three stat/area auras plus a stock visual:
 | Affix | of the Bear, of the Ox, of the Wolf, of the Falcon, of the Turtle, of the Serpent, of the Moon, of the Boar, of the Wraith, of the Colossus | of the Corruption, of the Inferno, of the Glacier, of the Plague, of the Storm |
 
 Gilded gains the stock `57718` Harpoon Loot Sparkles visual. The other complex
-rows use `18951`, `45421`, `40158`, `20371`, `51195`, `47706`, `49702` and
+rows use `46940`, `45421`, `40158`, `20371`, `51195`, `47706`, `49702` and
 `55845`; all are stock permanent visuals, so the client needs no Spell.dbc
-patch. Feral uses `18951` `Spirit Particles (green)`; the original `35471` was
+patch. Feral uses `46940` `Blood Slobber` (`SavageryGlow_High`); the original `35471` was
 the Seed of Revitalization Giant Insect Swarm visual, whose model filled the
 screen. Venomous uses `20371` `Tag: Green Glow`; the original `35468` was the
 Seed of Revitalization Entangling Roots visual, whose vines filled the screen.
@@ -107,12 +107,13 @@ multiplier applies to the killing blow's XP for every player rewarded for the
 kill.
 
 The base prefix and affix roll chances are scaled by
-`CreatureAffixes.ModifierChanceMultiplier` (default 0.75), so the shipped 10%
-base becomes 7.5% and modifiers are 25% rarer. `SizeChance` is independent.
+`CreatureAffixes.ModifierChanceMultiplier` (default 0.45), so the shipped 10%
+base becomes 4.5% and modifiers are 55% rarer than the listed base (40% rarer
+than the previous 0.75 setting). `SizeChance` is independent.
 
 | Simple modifier | Stock visual cue |
 | --- | --- |
-| Vicious | Blood Orb State Visual |
+| Vicious | Frenzied Bloodthirst Visual |
 | Cruel | Tag: Red Glow |
 | Sturdy | PS Engineering - Arena Aura Gold |
 | Frenzied | Enrage |

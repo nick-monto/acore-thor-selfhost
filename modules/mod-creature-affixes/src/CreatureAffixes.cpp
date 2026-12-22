@@ -140,7 +140,7 @@ namespace CreatureAffixes
         float prefixChance = std::clamp(sConfigMgr->GetOption<float>("CreatureAffixes.PrefixChance", 10.0f), 0.0f, 100.0f);
         float affixChance = std::clamp(sConfigMgr->GetOption<float>("CreatureAffixes.AffixChance", 10.0f), 0.0f, 100.0f);
         _settings.modifierChanceMultiplier = std::clamp(
-            sConfigMgr->GetOption<float>("CreatureAffixes.ModifierChanceMultiplier", 0.75f), 0.0f, 10.0f);
+            sConfigMgr->GetOption<float>("CreatureAffixes.ModifierChanceMultiplier", 0.45f), 0.0f, 10.0f);
         _settings.prefixChance = std::clamp(prefixChance * _settings.modifierChanceMultiplier, 0.0f, 100.0f);
         _settings.affixChance = std::clamp(affixChance * _settings.modifierChanceMultiplier, 0.0f, 100.0f);
         _settings.dropChancePerModifier = std::clamp(

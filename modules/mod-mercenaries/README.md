@@ -209,13 +209,13 @@ The **gear ratio** is what moves a mercenary off the baseline. It is the mercena
 player's gear score, and it is both the price multiplier and the ceiling the equipment pass is held
 to (`GetMixedGearScore(owner) * ratio / 100`, per item). It is drawn per mercenary from the same seed as
 its level and spec: triangular, with its peak exactly at 100, over
-`[Mercenary.GearFloorPercent, Mercenary.GearCapPercent]` (defaults 85 and 150). So a mercenary geared like the player
-costs the baseline, one a seventh weaker costs six sevenths of it, one half again as strong costs half
-again as much, and it really does arrive in that gear — the cap is a per-item score ceiling, and
+`[Mercenary.GearFloorPercent, Mercenary.GearCapPercent]` (defaults 85 and 120). So a mercenary geared like the player
+costs the baseline, one a seventh weaker costs six sevenths of it, one a fifth stronger costs a fifth
+more, and it really does arrive in that gear — the cap is a per-item score ceiling, and
 playerbots picks from the ten levels below the mercenary at the best quality it can find, so the cap is
 what decides which candidates pass.
 
-The result is a band that does not move with level: a draw costs between 0.85x and 1.5x the baseline,
+The result is a band that does not move with level: a draw costs between 0.85x and 1.2x the baseline,
 whatever the player's level, with a median exactly at the baseline and about two thirds of the mercenaries
 within ±10% of it. The mercenary's own level is deliberately not in the price — inside the level window it
 moves power less than the gear does, and pricing it made a level-20 draw twice as wide as a level-80
@@ -261,6 +261,12 @@ it. It then plays on as an ordinary bot for `Mercenary.DismissGraceSeconds` (def
 on the spot) and leaves the server at the end of it, so the dismissal reads as walking away rather than a
 despawn; re-recruiting it inside that window cancels the timer. The roster row is kept, so a mercenary
 that comes back is the same character, with its gear, its spec and the affinity it earned.
+
+**What a group removal does.** A mercenary removed through the native kick or leave path ends its
+contract instead of remaining online as an ordinary bot. `GroupScript::OnRemoveMember` calls
+`MercenaryMgr::HandleGroupRemoved`, which marks the roster row released, clears the playerbots master
+and AI through `ReleaseMercenary`, and queues the logout for the next world update. The hook does not
+log out inline because it runs inside `Group::RemoveMember`.
 
 **What a death does.** A mercenary dies where it stands, says its death line, and the contract ends
 with it. `MercenaryMgr::HandleMercenaryDeath` marks the roster row released and unbuilt, releases the

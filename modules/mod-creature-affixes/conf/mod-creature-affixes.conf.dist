@@ -52,11 +52,12 @@ CreatureAffixes.AffixChance = 10
 
 #    CreatureAffixes.ModifierChanceMultiplier
 #        Relative multiplier applied to PrefixChance and AffixChance after they
-#        are read. 0.75 makes both rolls 25% rarer; 1.0 restores the listed
+#        are read. 0.45 makes both rolls 55% rarer than the listed percentages
+#        (40% rarer than the previous 0.75 setting); 1.0 restores the listed
 #        percentages. SizeChance is not affected.
-#        Default: 0.75
+#        Default: 0.45
 #
-CreatureAffixes.ModifierChanceMultiplier = 0.75
+CreatureAffixes.ModifierChanceMultiplier = 0.45
 
 #    CreatureAffixes.SizeChance
 #        Percent chance for the independent hidden size layer. Tiny and Giant

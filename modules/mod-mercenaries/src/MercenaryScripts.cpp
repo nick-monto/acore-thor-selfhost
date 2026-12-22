@@ -122,6 +122,17 @@ public:
     }
 };
 
+class MercenaryGroupScript : public GroupScript
+{
+public:
+    MercenaryGroupScript() : GroupScript("MercenaryGroupScript", { GROUPHOOK_ON_REMOVE_MEMBER }) { }
+
+    void OnRemoveMember(Group* /*group*/, ObjectGuid guid, RemoveMethod /*method*/, ObjectGuid /*kicker*/, char const* /*reason*/) override
+    {
+        sMercenaryMgr.HandleGroupRemoved(guid);
+    }
+};
+
 class MercenaryWorldScript : public WorldScript
 {
 public:
@@ -161,6 +172,7 @@ public:
 void AddMercenaryScripts()
 {
     new MercenaryPlayerScript();
+    new MercenaryGroupScript();
     new MercenaryWorldScript();
     AddMercenaryAllCreatureScript();
 }

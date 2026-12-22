@@ -297,7 +297,7 @@ $CreatureAffixesConfDefaults = @(
     'CreatureAffixes.Debug=0'
     'CreatureAffixes.PrefixChance=10'
     'CreatureAffixes.AffixChance=10'
-    'CreatureAffixes.ModifierChanceMultiplier=0.75'
+    'CreatureAffixes.ModifierChanceMultiplier=0.45'
     'CreatureAffixes.SizeChance=10'
     'CreatureAffixes.DropChancePerModifier=0.20'
     'CreatureAffixes.MaxCombinedInfluence=6'
@@ -330,6 +330,8 @@ $FactionInvasionConfDefaults = @(
 $DungeonMapsConfDefaults = @(
     'DungeonMaps.Enable=1'
     'DungeonMaps.ReturnItemEntry=92001'
+    'DungeonMaps.ChestEntry=5000200'
+    'DungeonMaps.ChestLifetimeSeconds=600'
     'DungeonMaps.ScalingEnable=1'
     'DungeonMaps.LootScalingEnable=1'
     'DungeonMaps.BossSatchelEnable=1'
@@ -381,7 +383,7 @@ $MercenaryConfDefaults = @(
     'Mercenary.HireFeePercent=100'
     'Mercenary.HireFeeHeldPercent=100'
     'Mercenary.GearFloorPercent=85'
-    'Mercenary.GearCapPercent=150'
+    'Mercenary.GearCapPercent=120'
     'Mercenary.ResupplyFeePercent=100'
     'Mercenary.AffinityEnabled=1'
     'Mercenary.AffinityKillPoints=10'
@@ -1401,8 +1403,11 @@ function Test-DungeonMapsValueOk {
         { $_ -in @('DungeonMaps.Enable', 'DungeonMaps.Debug', 'DungeonMaps.ScalingEnable', 'DungeonMaps.LootScalingEnable', 'DungeonMaps.BossSatchelEnable', 'DungeonMaps.QualityEffectsEnable', 'DungeonMaps.MapDropEnable', 'DungeonMaps.CompletionRewardEnable') } {
             return ($n -eq 0 -or $n -eq 1)
         }
-        'DungeonMaps.ReturnItemEntry' {
+        { $_ -in @('DungeonMaps.ReturnItemEntry', 'DungeonMaps.ChestEntry') } {
             return ($n -ge 1 -and $n -le 10000000)
+        }
+        'DungeonMaps.ChestLifetimeSeconds' {
+            return ($n -ge 1 -and $n -le 86400)
         }
         default { return $false }
     }

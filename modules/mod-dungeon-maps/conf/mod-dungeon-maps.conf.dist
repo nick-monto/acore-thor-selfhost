@@ -26,6 +26,22 @@ DungeonMaps.Enable = 1
 DungeonMaps.ReturnItemEntry = 92001
 
 #
+#    DungeonMaps.ChestEntry
+#        Custom gameobject template used for the shared completion chest.
+#        5000200 is defined in data/sql/world/base/dungeon_maps_50_objects.sql.
+#        Default: 5000200
+#
+DungeonMaps.ChestEntry = 5000200
+
+#
+#    DungeonMaps.ChestLifetimeSeconds
+#        How long an unopened completion chest remains in the world. A fully
+#        looted chest is removed by the core immediately.
+#        Default: 600
+#
+DungeonMaps.ChestLifetimeSeconds = 600
+
+#
 #    DungeonMaps.ScalingEnable
 #        Scale hostile creatures in a dungeon-map instance to the party average
 #        level, party size, and selected roles.
@@ -75,8 +91,9 @@ DungeonMaps.MapDropBossChance = 10.0
 
 #
 #    DungeonMaps.CompletionRewardEnable
-#        Award the map owner one random unlocked dungeon map when a slice's
-#        required encounters are all defeated. The reward is at least Uncommon.
+#        Spawn the shared completion chest when a slice's required encounters
+#        are all defeated. The chest contains gold, level-appropriate gear,
+#        consumables and one random unlocked dungeon map (at least Uncommon).
 #        Default: 1
 #
 DungeonMaps.CompletionRewardEnable = 1

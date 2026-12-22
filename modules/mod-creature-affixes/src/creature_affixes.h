@@ -107,7 +107,7 @@ namespace CreatureAffixes
         bool debug = false;
         float prefixChance = 10.0f;
         float affixChance = 10.0f;
-        float modifierChanceMultiplier = 0.75f;
+        float modifierChanceMultiplier = 0.45f;
         float dropChancePerModifier = 0.20f;
         float sizeChance = 10.0f;
         uint32 maxCombinedInfluence = 6;

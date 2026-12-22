@@ -22,8 +22,11 @@ one-way ladder: dying costs you everything you carry, but it does not end the ch
 The container is independent of the corpse, so nothing about the revival can
 lose it: an unclaimed one stays where it fell until it is looted or expires.
 Battleground and arena deaths keep the core's own handling - no drop and no
-revival there. A character promoted to Hardcore is the other exception: its
-death still drops a container, but it is never revived (see *The mode ladder*).
+revival there. Active `mod-dungeon-maps` runs are also suspended: a death inside
+the run leaves the gear on the character and uses the core's normal
+ghost/resurrection path; the ruleset resumes after leaving the instance. A
+character promoted to Hardcore is the other exception: its death still drops a
+container, but it is never revived (see *The mode ladder*).
 
 The bank, the mail, the gold and the quest log are never touched. Opt-in is
 one-way, like Hardcore: there is no `.survivor off`. `.survivor status` reports
@@ -46,13 +49,13 @@ normal -> Hardcore.
   `hardcore_flags` with a plain query and tolerates the table being absent, so it neither
   links against mod-hardcore nor depends on it being installed.
 
-A Hardcore death still leaves a container. `OnPlayerJustDied` checks `hardcore_flags` before
-the Survivor flag: the equipped items and bags are lifted into a container at the death spot
-(announced when `Survivor.AnnounceDeaths = 1`) and nothing is revived - the character stays
-dead under `Hardcore.DeathPolicy`. The row is written with `no_mail = 1`, so the container
-rots at expiry instead of mailing gear to a character that can no longer be played. The
-fallen character is no longer Survivor-flagged and cannot open it; any Survivor-flagged
-character can.
+Outside a suspended dungeon-map run, a Hardcore death still leaves a container.
+`OnPlayerJustDied` checks `hardcore_flags` before the Survivor flag: the equipped items and
+bags are lifted into a container at the death spot (announced when `Survivor.AnnounceDeaths =
+1`) and nothing is revived - the character stays dead under `Hardcore.DeathPolicy`. The row is
+written with `no_mail = 1`, so the container rots at expiry instead of mailing gear to a
+character that can no longer be played. The fallen character is no longer Survivor-flagged
+and cannot open it; any Survivor-flagged character can.
 
 ## Configuration
 

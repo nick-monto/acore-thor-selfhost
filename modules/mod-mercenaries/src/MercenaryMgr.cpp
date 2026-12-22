@@ -169,7 +169,7 @@ void MercenaryMgr::LoadConfig()
     // that a dismissal cannot quietly become a permanent free companion.
     _config.DismissGraceSeconds = uint32(std::clamp(sConfigMgr->GetOption<int32>("Mercenary.DismissGraceSeconds", 300), 0, 3600));
     _config.GearFloorPercent = uint32(std::clamp(sConfigMgr->GetOption<int32>("Mercenary.GearFloorPercent", 85), 25, 100));
-    _config.GearCapPercent = uint32(std::clamp(sConfigMgr->GetOption<int32>("Mercenary.GearCapPercent", 150), 100, 300));
+    _config.GearCapPercent = uint32(std::clamp(sConfigMgr->GetOption<int32>("Mercenary.GearCapPercent", 120), 100, 300));
     // The affinity keys sit beside the gear band because they move it: a step of
     // affinity widens the ceiling the gear pass is held to, and the step is what
     // turns a point count into that widening. The step is clamped away from zero
@@ -745,11 +745,11 @@ void MercenaryMgr::Update(uint32 /*diff*/)
     if (_config.Enabled && getMSTime() >= _poolRefreshDue)
         RefreshPool();
 
-    // Dismissals and deaths run whether or not the module is enabled: a bot released before
-    // the config was switched off still has to leave, and a queued death logout is the last
-    // half of a death that has already happened.
+    // Dismissals and queued logouts run whether or not the module is enabled: a bot released
+    // before the config was switched off still has to leave, and a queued logout is the last
+    // half of a death or a party removal that has already happened.
     ProcessDismissals();
-    ProcessDeathLogouts();
+    ProcessQueuedLogouts();
 
     if (_pendingOwners.empty() && _pendingMercenaries.empty())
         return;
@@ -1080,7 +1080,7 @@ uint32 MercenaryMgr::HireFee(Player* player, MercenaryOffer const& offer) const
     // The baseline is the player's own level cubed, in copper - see the conf
     // comment for why that curve: it is what a mercenary geared exactly like the player
     // costs. The mercenary's gear ratio then scales it, so a mercenary a fifth weaker is a
-    // fifth cheaper and one half again as strong is half again dearer. The mercenary's
+    // fifth cheaper and one a fifth stronger is a fifth dearer. The mercenary's
     // own level is deliberately not in here: within the level window it moves the
     // price less than the gear does, and pricing it made a low-level draw twice as
     // wide as a high-level one. 64-bit because the percentages multiply on top.
@@ -1314,7 +1314,7 @@ bool MercenaryMgr::Dismiss(Player* player, ObjectGuid bot, std::string& message)
     return true;
 }
 
-void MercenaryMgr::ReleaseMercenary(Player* bot)
+void MercenaryMgr::ReleaseMercenary(Player* bot, bool removeFromGroup)
 {
     if (!bot)
         return;
@@ -1322,7 +1322,7 @@ void MercenaryMgr::ReleaseMercenary(Player* bot)
     // The group is the party the mercenary was hired into. playerbots re-derives a bot's
     // master from its group on every pass (PlayerbotAI::UpdateAIGroupMaster), so leaving it
     // is the half that stops a dismissal from being undone by the next update.
-    if (bot->GetGroup())
+    if (removeFromGroup && bot->GetGroup())
         bot->RemoveFromGroup();
 
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
@@ -1431,7 +1431,7 @@ void MercenaryMgr::HandleMercenaryDeath(Player* bot)
     // Deferred: this runs inside Player::Kill, which still holds this Player, and so does
     // every other OnPlayerJustDied hook. LogoutPlayerBot deletes the object, so the logout
     // waits for the next update, after the whole death sequence has run.
-    _deathLogouts.push_back(bot->GetGUID());
+    _logoutQueue.push_back(bot->GetGUID());
 
     // Nothing about the gear is claimed here: whether there is a container to walk back to is
     // mod-survivor's answer (Survivor.ApplyToBots and Survivor.BotDropContainer), and this hook
@@ -1444,21 +1444,55 @@ void MercenaryMgr::HandleMercenaryDeath(Player* bot)
              it->second.Owner.ToString());
 }
 
-void MercenaryMgr::ProcessDeathLogouts()
+void MercenaryMgr::HandleGroupRemoved(ObjectGuid bot)
 {
-    if (_deathLogouts.empty())
+    if (!bot)
+        return;
+
+    auto it = _rows.find(bot.GetCounter());
+    if (it == _rows.end() || !it->second.Recruited)
+        return;
+
+    // The party removal is the player's way of ending the contract: stop saying "in your
+    // party" before touching the bot so the login drain and party restore cannot bring it
+    // back, and cancel any dismissal grace that was already running.
+    it->second.Recruited = false;
+    Upsert(it->second);
+    _dismissals.erase(bot.GetCounter());
+
+    Player* botPlayer = ObjectAccessor::FindConnectedPlayer(bot);
+    if (!botPlayer)
+    {
+        LOG_INFO("module", "Mercenary: {} removed from party; contract ended (offline)", bot.ToString());
+        return;
+    }
+
+    // The group pointer is normally gone by the time OnRemoveMember fires, but the playerbots
+    // master can still point at the owner. Release clears that and the AI before the queued
+    // logout runs, so the tick between the kick and the logout cannot reattach the bot.
+    // Do not remove the group again: Group::RemoveMember still owns that transition until
+    // this hook returns, and the <=2-member disband branch has not cleared the pointer yet.
+    ReleaseMercenary(botPlayer, false);
+    _logoutQueue.push_back(bot);
+    LOG_INFO("module", "Mercenary: {} removed from party; contract ended, logout queued (owner {})",
+             botPlayer->GetName(), it->second.Owner.ToString());
+}
+
+void MercenaryMgr::ProcessQueuedLogouts()
+{
+    if (_logoutQueue.empty())
         return;
 
     // Swapped out first: LogoutPlayerBot runs the character's logout, which can reach back
     // into this manager, and the queue must not be walked while that happens.
     std::vector<ObjectGuid> pending;
-    pending.swap(_deathLogouts);
+    pending.swap(_logoutQueue);
 
     for (ObjectGuid const& guid : pending)
     {
         Player* bot = ObjectAccessor::FindConnectedPlayer(guid);
         if (!bot)
-            continue;           // already gone: the death logged it out, or it was removed
+            continue;           // already gone: the hook logged it out, or it was removed
 
         ObjectGuid owner;
         if (auto it = _rows.find(guid.GetCounter()); it != _rows.end())

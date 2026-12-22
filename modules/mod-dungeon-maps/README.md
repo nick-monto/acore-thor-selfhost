@@ -64,12 +64,30 @@ encounter mappings.
 
 ## Scaling and rewards
 
-- Party average level drives creature level; party size and role mix use the
-  existing health/damage tables, then the quality multiplier is applied.
+- Party average level drives creature level with a deterministic per-spawn
+  +/-3 level spread (clamped to 1-80); party size uses the existing
+  health/damage tables, then missing damage roles reduce enemy health and
+  missing tank/healer roles reduce enemy damage, before the quality multiplier.
+- Deaths inside an active run suspend `mod-hardcore` and `mod-survivor` death
+  consequences: the character keeps its ruleset flag, but the death uses the
+  core's normal ghost/resurrection path with no permadeath lock, gear drop, or
+  forced graveyard revive. The ruleset resumes once the character leaves the
+  instance.
 - Boss satchels are awarded per required encounter to every party member in
-  the instance.
-- The completion map reward goes to the map owner only and is always at least
-  Uncommon:
+  the instance and remain unchanged.
+- Completing the final required encounter spawns one shared **Dungeon Reward
+  Cache** (`gameobject_template` entry `5000200`) at the final encounter
+  position. The party can loot it with normal group loot rules; it despawns
+  after `DungeonMaps.ChestLifetimeSeconds` (default 10 minutes) or immediately
+  when emptied.
+- The cache contains gold, level-appropriate cloth, bandages and healing/mana
+  potions, level-appropriate gear rolls, and one completion dungeon map. Gold,
+  consumable counts and gear roll count scale with map quality and the number
+  of required bosses in the slice. Gear rolls are weighted toward items the
+  party's armor and weapon proficiencies can use, with primary armor types
+  weighted above off-type armor.
+- The completion map is always at least Uncommon and is picked with these
+  quality weights:
 
 | Completed quality | Common | Uncommon | Rare | Epic |
 |---|---:|---:|---:|---:|
@@ -96,6 +114,8 @@ LFG target level; old unlocked maps stay eligible at lower weight.
 |---|---:|---|
 | `DungeonMaps.Enable` | 1 | master switch |
 | `DungeonMaps.ReturnItemEntry` | 92001 | return item template |
+| `DungeonMaps.ChestEntry` | 5000200 | shared completion chest gameobject |
+| `DungeonMaps.ChestLifetimeSeconds` | 600 | unopened chest lifetime in seconds |
 | `DungeonMaps.ScalingEnable` | 1 | base party/role creature scaling |
 | `DungeonMaps.LootScalingEnable` | 1 | replace gear drops with level pools |
 | `DungeonMaps.BossSatchelEnable` | 1 | award a Fine Satchel per required encounter |
@@ -104,7 +124,7 @@ LFG target level; old unlocked maps stay eligible at lower weight.
 | `DungeonMaps.MapDropNormalChance` | 0.5 | normal creature drop percent |
 | `DungeonMaps.MapDropEliteChance` | 2.0 | elite drop percent |
 | `DungeonMaps.MapDropBossChance` | 10.0 | boss drop percent |
-| `DungeonMaps.CompletionRewardEnable` | 1 | owner receives a completion map |
+| `DungeonMaps.CompletionRewardEnable` | 1 | spawn the shared completion chest |
 | `DungeonMaps.Debug` | 0 | module debug logging |
 
 Using a map sets the party's dungeon difficulty to the map's difficulty
@@ -122,6 +142,7 @@ instance.  The setting is restored only if the map use fails.
 | `data/sql/world/base/dungeon_maps_27_items.sql` | item-entry to dungeon/slice/quality map |
 | `data/sql/world/base/dungeon_maps_30_items.sql` | 593 custom item templates |
 | `data/sql/world/base/dungeon_maps_40_spell_scripts.sql` | binds spell 54318 to the map script |
+| `data/sql/world/base/dungeon_maps_50_objects.sql` | completion chest gameobject template |
 | `data/sql/world/base/dungeon_maps_60_loot_pool.sql` | generated level-bracket gear pools |
 
 The catalog is committed at `scripts/dungeon-maps/dungeon_maps_catalog.json`.

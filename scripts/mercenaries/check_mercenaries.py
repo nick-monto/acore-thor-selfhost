@@ -674,7 +674,7 @@ def check_death() -> None:
             fail("death: HandleMercenaryDeath logs the bot out inline; it runs inside Player::Kill, "
                  "which still holds that Player and every other death hook, and LogoutPlayerBot "
                  "deletes it")
-        if "_deathLogouts" not in handler:
+        if "_logoutQueue" not in handler:
             fail("death: HandleMercenaryDeath does not queue the logout, so nothing logs the "
                  "mercenary out")
         if "Recruited = false" not in handler:
@@ -684,16 +684,39 @@ def check_death() -> None:
             fail("death: the death path leaves the row built; the next hire finds a mercenary "
                  "whose gear is in the container it died in")
 
-    drain = function_body(mgr, "MercenaryMgr::ProcessDeathLogouts")
+    drain = function_body(mgr, "MercenaryMgr::ProcessQueuedLogouts")
     if not drain:
-        fail("death: MercenaryMgr.cpp has no MercenaryMgr::ProcessDeathLogouts")
+        fail("death: MercenaryMgr.cpp has no MercenaryMgr::ProcessQueuedLogouts")
     elif "LogoutMercenary(" not in drain:
-        fail("death: ProcessDeathLogouts never logs anything out")
+        fail("death: ProcessQueuedLogouts never logs anything out")
 
     update = function_body(mgr, "MercenaryMgr::Update")
-    if "ProcessDeathLogouts()" not in update:
-        fail("death: Update never drains the queued death logouts; a dead mercenary stays on the "
-             "server")
+    if "ProcessQueuedLogouts()" not in update:
+        fail("death: Update never drains the queued logouts; a dead or kicked mercenary stays on "
+             "the server")
+
+    group_hook = function_body(script, "OnRemoveMember")
+    if not group_hook:
+        fail("group removal: MercenaryScripts.cpp has no GroupScript OnRemoveMember hook; a kicked "
+             "mercenary stays on the server")
+    elif "HandleGroupRemoved" not in group_hook:
+        fail("group removal: OnRemoveMember does not call HandleGroupRemoved")
+    if "class MercenaryGroupScript" not in script:
+        fail("group removal: MercenaryScripts.cpp does not register a GroupScript")
+
+    group_handler = function_body(mgr, "MercenaryMgr::HandleGroupRemoved")
+    if not group_handler:
+        fail("group removal: MercenaryMgr.cpp has no HandleGroupRemoved")
+    else:
+        if "Recruited = false" not in group_handler:
+            fail("group removal: HandleGroupRemoved leaves the row recruited; the next login "
+                 "restores the kicked mercenary")
+        if "_logoutQueue" not in group_handler:
+            fail("group removal: HandleGroupRemoved does not queue the logout")
+        if "LogoutMercenary(" in group_handler:
+            fail("group removal: HandleGroupRemoved logs out inline from inside Group::RemoveMember")
+        if "ReleaseMercenary(" not in group_handler:
+            fail("group removal: HandleGroupRemoved leaves the playerbots master attached")
 
 
 def check_voice_lines(keys: dict[str, str]) -> None:

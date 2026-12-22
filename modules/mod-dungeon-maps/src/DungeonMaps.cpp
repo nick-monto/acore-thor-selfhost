@@ -30,6 +30,7 @@
 #include "DatabaseEnv.h"
 #include "DBCEnums.h"
 #include "DBCStores.h"
+#include "GameObject.h"
 #include "GlobalScript.h"
 #include "Group.h"
 #include "GroupReference.h"
@@ -114,6 +115,9 @@ namespace DungeonMaps
     {
         _config.Enable = sConfigMgr->GetOption<bool>("DungeonMaps.Enable", true);
         _config.ReturnItemEntry = sConfigMgr->GetOption<uint32>("DungeonMaps.ReturnItemEntry", 92001);
+        _config.ChestEntry = sConfigMgr->GetOption<uint32>("DungeonMaps.ChestEntry", 5000200);
+        _config.ChestLifetimeSeconds = std::clamp(
+            sConfigMgr->GetOption<uint32>("DungeonMaps.ChestLifetimeSeconds", 600), 1u, 86400u);
         _config.ScalingEnable = sConfigMgr->GetOption<bool>("DungeonMaps.ScalingEnable", true);
         _config.LootScalingEnable = sConfigMgr->GetOption<bool>("DungeonMaps.LootScalingEnable", true);
         _config.BossSatchelEnable = sConfigMgr->GetOption<bool>("DungeonMaps.BossSatchelEnable", true);
@@ -603,9 +607,11 @@ namespace
             run.MapId, run.InstanceId, affixMultiplier);
 
         LOG_INFO("module",
-                 "mod-dungeon-maps: registered run {} slice {} map {} instance {} level {} party {}",
+                 "mod-dungeon-maps: registered run {} slice {} map {} instance {} level {} party {} "
+                 "(tank {} healer {} damage {})",
                  run.Key, run.SliceKey, run.MapId, run.InstanceId,
-                 uint32(run.EffectiveLevel), uint32(run.PartySize));
+                 uint32(run.EffectiveLevel), uint32(run.PartySize),
+                 uint32(run.Tanks), uint32(run.Healers), uint32(run.Damages));
 
         std::lock_guard<std::mutex> lock(_runsMutex);
         _runs[{run.MapId, run.InstanceId}] = std::move(run);
@@ -932,9 +938,7 @@ namespace
         if (!dungeon || !slice)
             return {};
 
-        std::string title = dungeon->Name;
-        if (!slice->Name.empty() && slice->Name != dungeon->Name)
-            title += " - " + slice->Name;
+        std::string const title = !slice->Name.empty() ? slice->Name : dungeon->Name;
 
         uint32 total = 0;
         uint32 done = 0;
@@ -1596,6 +1600,264 @@ namespace
         return 0;
     }
 
+    struct BracketConsumables
+    {
+        uint32 Cloth;
+        uint32 Bandage;
+        uint32 HealingPotion;
+        uint32 ManaPotion;
+    };
+
+    static constexpr BracketConsumables kBracketConsumables[16] =
+    {
+        {2589,  1251,  118,   2455},
+        {2589,  2581,  118,   2455},
+        {2592,  3530,  858,   3385},
+        {2592,  3531,  858,   3385},
+        {4306,  6450,  929,   3827},
+        {4306,  6451,  929,   3827},
+        {4338,  8544,  1710,  6149},
+        {4338,  8545,  1710,  6149},
+        {14047, 14529, 3928,  13443},
+        {14047, 14530, 3928,  13443},
+        {14047, 21990, 13446, 13444},
+        {14047, 21991, 13446, 13444},
+        {21877, 34721, 22829, 22832},
+        {21877, 34722, 22829, 22832},
+        {33470, 34722, 33447, 33448},
+        {33470, 34722, 33447, 33448}
+    };
+
+    static constexpr uint32 kChestGoldMin[16] =
+    {
+        2000, 3000, 5000, 10000, 18000, 28000, 40000, 60000,
+        85000, 120000, 180000, 250000, 350000, 500000, 700000, 1000000
+    };
+
+    static constexpr uint32 kChestGoldMax[16] =
+    {
+        4000, 6000, 9000, 18000, 30000, 45000, 65000, 95000,
+        130000, 180000, 280000, 380000, 520000, 750000, 1050000, 1500000
+    };
+
+    static constexpr uint8 kChestGearWeights[4][4] =
+    {
+        {65, 28, 6, 1},
+        {40, 42, 15, 3},
+        {20, 40, 30, 10},
+        {8, 27, 45, 20}
+    };
+
+    float SliceRewardMultiplier(uint32 bossCount)
+    {
+        bossCount = std::max<uint32>(1, bossCount);
+        return 1.0f + 0.10f * float(std::min<uint32>(bossCount - 1, 4));
+    }
+
+    std::vector<Player*> RunPartyPlayers(Map* map, DungeonRun const& run)
+    {
+        std::vector<Player*> party;
+        if (!map)
+            return party;
+
+        for (MapReference const& ref : map->GetPlayers())
+        {
+            Player* member = ref.GetSource();
+            if (member && member->IsInWorld() && run.PartyGuids.count(member->GetGUID().GetCounter()))
+                party.push_back(member);
+        }
+        return party;
+    }
+
+    bool MemberCanUseGear(ItemTemplate const* proto, Player const* member)
+    {
+        if (!proto || !member || member->CanUseItem(proto) != EQUIP_ERR_OK)
+            return false;
+
+        if (proto->Class == ITEM_CLASS_WEAPON)
+            return proto->SubClass < MAX_ITEM_SUBCLASS_WEAPON &&
+                   (member->GetWeaponProficiency() & (1u << proto->SubClass)) != 0;
+
+        if (proto->Class == ITEM_CLASS_ARMOR &&
+            proto->SubClass >= ITEM_SUBCLASS_ARMOR_CLOTH &&
+            proto->SubClass <= ITEM_SUBCLASS_ARMOR_SHIELD)
+            return proto->SubClass < MAX_ITEM_SUBCLASS_ARMOR &&
+                   (member->GetArmorProficiency() & (1u << proto->SubClass)) != 0;
+
+        return true;
+    }
+
+    uint8 HighestArmorSubClass(Player const* member)
+    {
+        uint8 highest = 0;
+        for (uint32 subclass = ITEM_SUBCLASS_ARMOR_CLOTH; subclass <= ITEM_SUBCLASS_ARMOR_PLATE; ++subclass)
+            if (member->GetArmorProficiency() & (1u << subclass))
+                highest = static_cast<uint8>(subclass);
+        return highest;
+    }
+
+    uint32 GearWeight(ItemTemplate const* proto, std::vector<Player*> const& party)
+    {
+        if (!proto)
+            return 0;
+
+        uint32 usable = 0;
+        uint32 primaryArmor = 0;
+        for (Player* member : party)
+        {
+            if (!MemberCanUseGear(proto, member))
+                continue;
+
+            ++usable;
+            if (proto->Class == ITEM_CLASS_ARMOR &&
+                proto->SubClass >= ITEM_SUBCLASS_ARMOR_CLOTH &&
+                proto->SubClass <= ITEM_SUBCLASS_ARMOR_PLATE &&
+                proto->SubClass == HighestArmorSubClass(member))
+                ++primaryArmor;
+        }
+
+        if (usable == 0)
+            return 1;
+        return 1 + usable + primaryArmor * 2;
+    }
+
+    uint32 PickChestGearItem(Player* lootOwner, Map* map, DungeonRun const& run, uint8 bracket, uint8 quality)
+    {
+        std::vector<Player*> party = RunPartyPlayers(map, run);
+        if (party.empty() && lootOwner)
+            party.push_back(lootOwner);
+
+        auto pickFromQuality = [&](uint8 q) -> uint32
+        {
+            auto const it = _lootPools.find({bracket, q});
+            if (it == _lootPools.end() || it->second.empty())
+                return 0;
+
+            uint32 totalWeight = 0;
+            std::vector<std::pair<uint32, uint32>> candidates;
+            for (uint32 itemId : it->second)
+            {
+                ItemTemplate const* proto = sObjectMgr->GetItemTemplate(itemId);
+                uint32 const weight = GearWeight(proto, party);
+                if (!weight)
+                    continue;
+                totalWeight += weight;
+                candidates.emplace_back(itemId, weight);
+            }
+            if (totalWeight == 0)
+                return 0;
+
+            uint32 roll = urand(0, totalWeight - 1);
+            for (auto const& candidate : candidates)
+            {
+                if (roll < candidate.second)
+                    return candidate.first;
+                roll -= candidate.second;
+            }
+            return 0;
+        };
+
+        if (uint32 const itemId = pickFromQuality(quality))
+            return itemId;
+        for (int q = int(quality) - 1; q >= 0; --q)
+            if (uint32 const itemId = pickFromQuality(static_cast<uint8>(q)))
+                return itemId;
+        for (uint8 q = quality + 1; q < 4; ++q)
+            if (uint32 const itemId = pickFromQuality(q))
+                return itemId;
+        return 0;
+    }
+
+    void AddChestLootItem(Loot& loot, uint32 itemId, uint32 count)
+    {
+        if (!itemId || !count || !sObjectMgr->GetItemTemplate(itemId))
+            return;
+
+        count = std::min<uint32>(count, 255);
+        LootStoreItem storeItem(itemId, 0, 100.0f, false, LOOT_MODE_DEFAULT, 0,
+                                static_cast<int32>(count), static_cast<uint8>(count));
+        loot.AddItem(storeItem);
+    }
+
+    GameObject* SpawnCompletionChest(Map* map, DungeonRun const& run, WorldObject* source,
+                                     Player* lootOwner, uint32 completionMapEntry)
+    {
+        if (!map || !lootOwner || !_config.ChestEntry)
+            return nullptr;
+
+        DungeonMaps::Slice const* slice = DungeonMaps::FindSlice(run.SliceKey);
+        float x = lootOwner->GetPositionX();
+        float y = lootOwner->GetPositionY();
+        float z = lootOwner->GetPositionZ();
+        float o = lootOwner->GetOrientation();
+        if (slice)
+        {
+            x = slice->StartX;
+            y = slice->StartY;
+            z = slice->StartZ;
+            o = slice->StartO;
+        }
+        if (source && source->GetMap() == map)
+        {
+            x = source->GetPositionX();
+            y = source->GetPositionY();
+            z = source->GetPositionZ();
+            o = source->GetOrientation();
+        }
+
+        GameObject* go = map->SummonGameObject(_config.ChestEntry, x, y, z, o,
+                                               0.0f, 0.0f, 0.0f, 0.0f,
+                                               std::max<uint32>(1, _config.ChestLifetimeSeconds));
+        if (!go)
+            return nullptr;
+
+        go->SetLootRecipient(map);
+        go->ResetAllowedLooters();
+        for (Player* member : RunPartyPlayers(map, run))
+            go->AddAllowedLooter(member->GetGUID());
+        if (!go->HasAllowedLooter(lootOwner->GetGUID()))
+            go->AddAllowedLooter(lootOwner->GetGUID());
+
+        go->loot.clear();
+        go->loot.loot_type = LOOT_CORPSE;
+        go->loot.sourceWorldObjectGUID = go->GetGUID();
+        go->loot.sourceGameObject = go;
+        go->loot.lootOwnerGUID = lootOwner->GetGUID();
+
+        uint8 const bracket = LevelBracket(run.EffectiveLevel);
+        uint8 const bracketIndex = std::min<uint8>(static_cast<uint8>(bracket - 1), 15);
+        uint8 const quality = std::min<uint8>(run.Quality, 3);
+        uint32 const bossCount = std::max<uint32>(1, static_cast<uint32>(run.RequiredEncounters.size()));
+        float const rewardMultiplier = QualityRewardMultiplier(run.Quality) * SliceRewardMultiplier(bossCount);
+        uint32 const minGold = static_cast<uint32>(float(kChestGoldMin[bracketIndex]) * rewardMultiplier);
+        uint32 const maxGold = static_cast<uint32>(float(kChestGoldMax[bracketIndex]) * rewardMultiplier);
+        go->loot.gold = urand(minGold, std::max(minGold, maxGold));
+
+        BracketConsumables const& consumables = kBracketConsumables[bracketIndex];
+        uint32 const clothCount = std::min<uint32>(20, 4 + 2 * bossCount + 2 * quality);
+        uint32 const bandageCount = std::min<uint32>(20, 2 + bossCount + quality);
+        uint32 const potionCount = std::min<uint32>(10, 1 + (bossCount + 1) / 2 + (quality >= 2 ? 1 : 0));
+        AddChestLootItem(go->loot, consumables.Cloth, clothCount);
+        AddChestLootItem(go->loot, consumables.Bandage, bandageCount);
+        AddChestLootItem(go->loot, consumables.HealingPotion, potionCount);
+        AddChestLootItem(go->loot, consumables.ManaPotion, potionCount);
+
+        uint32 const gearRolls = 1 + std::min<uint32>(2, (bossCount - 1) / 2) + (quality >= 3 ? 1 : 0);
+        for (uint32 i = 0; i < gearRolls; ++i)
+        {
+            uint8 const gearQuality = PickWeightedQuality(kChestGearWeights[quality]);
+            if (uint32 const itemId = PickChestGearItem(lootOwner, map, run, bracket, gearQuality))
+                AddChestLootItem(go->loot, itemId, 1);
+        }
+
+        if (completionMapEntry)
+            AddChestLootItem(go->loot, completionMapEntry, 1);
+
+        go->loot.unlootedCount = static_cast<uint8>(
+            std::min<size_t>(go->loot.items.size(), static_cast<size_t>(255)));
+        return go;
+    }
+
     void ResetLootGoldState(Loot const* loot)
     {
         if (!loot)
@@ -1668,6 +1930,7 @@ namespace
         void OnPlayerCreatureKillCredit(Player* /*player*/, Creature* killed) override
         {
             DungeonMaps::OnCreatureLootReset(killed);
+            DungeonMaps::OnCreatureKilled(killed);
         }
 
         void OnPlayerGiveXP(Player* player, uint32& amount, Unit* victim, uint8 xpSource) override
@@ -1691,7 +1954,7 @@ namespace
         }
 
         void OnAfterUpdateEncounterState(Map* map, EncounterCreditType type, uint32 creditEntry,
-                                         Unit* /*source*/, Difficulty /*difficulty_fixed*/,
+                                         Unit* source, Difficulty /*difficulty_fixed*/,
                                          std::list<DungeonEncounter const*> const* encounters,
                                          uint32 /*dungeonCompleted*/, bool /*updated*/) override
         {
@@ -1703,7 +1966,7 @@ namespace
                 if (encounter && encounter->creditType == type &&
                     encounter->creditEntry == creditEntry)
                 {
-                    DungeonMaps::OnEncounterCompleted(map, encounter->dbcEntry->id);
+                    DungeonMaps::OnEncounterCompleted(map, encounter->dbcEntry->id, source);
                 }
             }
         }
@@ -1861,6 +2124,21 @@ namespace DungeonMaps
         UnregisterRun(map->GetId(), map->GetInstanceId());
     }
 
+    bool IsPlayerInActiveRun(Player* player)
+    {
+        if (!player)
+            return false;
+
+        Map* map = player->FindMap();
+        if (!map || !map->IsDungeon())
+            return false;
+
+        std::lock_guard<std::mutex> lock(_runsMutex);
+        auto it = _runs.find({map->GetId(), map->GetInstanceId()});
+        return it != _runs.end() &&
+               it->second.PartyGuids.count(player->GetGUID().GetCounter()) != 0;
+    }
+
     void OnPlayerMapChanged(Player* player)
     {
         if (!player)
@@ -1920,17 +2198,28 @@ namespace DungeonMaps
         uint32 const partySize = std::clamp<uint32>(run.PartySize, 1u, kMaxPartySize);
         float health = healthByParty[partySize];
         float damage = damageByParty[partySize];
-        if (!run.Healers)
-            damage *= 0.90f;
+        // Missing roles adjust the enemy mix: a party without a damage dealer
+        // gets less enemy health to chew through; without a tank or healer the
+        // enemy hits less hard. A balanced five-player party gets no penalty.
+        if (!run.Damages)
+            health *= 0.85f;
         if (!run.Tanks)
-            health *= 0.90f;
+            damage *= 0.85f;
+        if (!run.Healers)
+            damage *= 0.85f;
 
         float const qualityMultiplier = _config.QualityEffectsEnable
             ? QualityScalingMultiplier(run.Quality) : 1.0f;
         health *= qualityMultiplier;
         damage *= qualityMultiplier;
 
-        scale.level = run.EffectiveLevel;
+        // Deterministic per-spawn spread: every creature sits within +/-3
+        // levels of the party average, clamped to the 1-80 level range.
+        int32 const levelOffset = static_cast<int32>(creature->GetGUID().GetCounter() % 7) - 3;
+        uint8 const creatureLevel = static_cast<uint8>(
+            std::clamp<int32>(static_cast<int32>(run.EffectiveLevel) + levelOffset, 1, 80));
+
+        scale.level = creatureLevel;
         scale.health = health;
         scale.mana = health;
         scale.damage = damage;
@@ -1940,9 +2229,12 @@ namespace DungeonMaps
 
         if (_config.Debug)
             LOG_DEBUG("module",
-                      "mod-dungeon-maps: scaled {} (entry {}) map {} instance {} to level {} health {:.2f} damage {:.2f}",
+                      "mod-dungeon-maps: scaled {} (entry {}) map {} instance {} to level {} "
+                      "(run {} offset {}) party {} tank {} healer {} damage {} health {:.2f} damage {:.2f}",
                       creature->GetName(), creature->GetEntry(), mapId, instanceId,
-                      uint32(scale.level), health, damage);
+                      uint32(scale.level), uint32(run.EffectiveLevel), levelOffset,
+                      uint32(run.PartySize), uint32(run.Tanks), uint32(run.Healers),
+                      uint32(run.Damages), health, damage);
     }
 
     void OnAfterLootTemplateProcess(Loot* loot, LootStore const& store, Player* lootOwner)
@@ -2072,7 +2364,8 @@ namespace DungeonMaps
 
     void OnBeforeSendLoot(Player* player, Loot* loot)
     {
-        if (!_config.Enable || !_config.QualityEffectsEnable || !player || !loot || loot->gold == 0)
+        if (!_config.Enable || !_config.QualityEffectsEnable || !player || !loot || loot->gold == 0 ||
+            loot->sourceGameObject)
             return;
 
         Map* map = player->GetMap();
@@ -2106,7 +2399,38 @@ namespace DungeonMaps
             ResetLootGoldState(&creature->loot);
     }
 
-    void OnEncounterCompleted(Map* map, uint32 encounterId)
+    void OnCreatureKilled(Creature* killed)
+    {
+        if (!_config.Enable || !killed)
+            return;
+
+        Map* map = killed->GetMap();
+        if (!map || !map->IsDungeon())
+            return;
+
+        DungeonRun run;
+        if (!GetRun(map->GetId(), map->GetInstanceId(), run))
+            return;
+
+        DungeonMaps::Dungeon const* dungeon = FindDungeon(run.Key);
+        DungeonMaps::Slice const* slice = FindSlice(run.SliceKey);
+        if (!dungeon || !slice)
+            return;
+
+        for (DungeonMaps::SliceBoss const& boss : slice->Bosses)
+        {
+            if (boss.BossEntry != killed->GetEntry())
+                continue;
+
+            uint32 const encounterId = dungeon->Difficulty && boss.HeroicEncounterId
+                ? boss.HeroicEncounterId : boss.EncounterId;
+            if (encounterId)
+                OnEncounterCompleted(map, encounterId, killed);
+            break;
+        }
+    }
+
+    void OnEncounterCompleted(Map* map, uint32 encounterId, WorldObject* source)
     {
         if (!_config.Enable || !map || !map->IsDungeon() || !encounterId)
             return;
@@ -2185,9 +2509,19 @@ namespace DungeonMaps
 
         Player* owner = ObjectAccessor::FindConnectedPlayer(run.OwnerGuid);
         if (!owner || !owner->IsInWorld() || owner->GetInstanceId() != run.InstanceId)
+            owner = nullptr;
+
+        Player* lootOwner = owner;
+        if (!lootOwner)
         {
-            LOG_DEBUG("module", "mod-dungeon-maps: completion reward skipped; owner of run {} is not in instance {}",
-                      run.Key, run.InstanceId);
+            std::vector<Player*> party = RunPartyPlayers(map, run);
+            if (!party.empty())
+                lootOwner = party.front();
+        }
+        if (!lootOwner)
+        {
+            LOG_DEBUG("module", "mod-dungeon-maps: completion chest skipped; no party member is in instance {}",
+                      run.InstanceId);
             return;
         }
 
@@ -2202,11 +2536,25 @@ namespace DungeonMaps
         if (quality == 0)
             quality = 1;
 
-        if (uint32 const rewardEntry = PickRandomMapItem(owner, quality))
+        Player* mapPicker = owner ? owner : lootOwner;
+        uint32 const rewardEntry = PickRandomMapItem(mapPicker, quality);
+        if (GameObject* chest = SpawnCompletionChest(map, run, source, lootOwner, rewardEntry))
+        {
+            NotifyRunPlayers(map, run, "A dungeon reward chest has appeared.");
+            LOG_INFO("module",
+                     "mod-dungeon-maps: completion chest {} spawned for run {} in map {} instance {}",
+                     chest->GetGUID().ToString(), run.Key, map->GetId(), run.InstanceId);
+            return;
+        }
+
+        LOG_ERROR("module",
+                  "mod-dungeon-maps: could not summon completion chest {} for run {} in map {} instance {}",
+                  _config.ChestEntry, run.Key, map->GetId(), run.InstanceId);
+        if (rewardEntry)
         {
             ItemTemplate const* proto = sObjectMgr->GetItemTemplate(rewardEntry);
             std::string const rewardName = proto ? proto->Name1 : "a dungeon map";
-            GiveMapItem(owner, rewardEntry, "Completion reward: " + rewardName + ".");
+            GiveMapItem(lootOwner, rewardEntry, "Completion reward: " + rewardName + ".");
         }
     }
 
