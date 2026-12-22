@@ -1095,7 +1095,15 @@ namespace
                 return true;
             }
 
-            return false;
+            SpellCastResult const result = player->CastSpell(
+                player, DungeonMaps::DungeonMapSpellId, false, item);
+            if (result != SPELL_CAST_OK)
+            {
+                RejectItemUse(player, item, "Could not start the return cast.");
+                return true;
+            }
+
+            return true;
         }
 
         bool OnRemove(Player* player, Item* item) override
