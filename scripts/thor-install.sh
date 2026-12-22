@@ -68,7 +68,8 @@ CORE_COMMIT="8a4e76eac8c4ccebf547113afe7b51d6c3e91641"
 PB_REPO="https://github.com/mod-playerbots/mod-playerbots"
 PB_COMMIT="d750b4b3a50effdf22bedc8032f0e8e5f7cb8091"
 # mod-creature-gear, mod-hardcore, mod-survivor, mod-mercenaries, mod-runewords,
-# mod-creature-affixes, mod-faction-invasion and mod-dungeon-maps live in *this* repository
+# mod-creature-affixes, mod-faction-invasion, mod-dungeon-maps and mod-hunter-killer live in
+# *this* repository
 # (modules/), not in repositories of their own, so
 # --from-source has to fetch this one's tarball as well when the script is installed from a copy of
 # the repo. --github-token (THOR_GH_TOKEN) is what makes that work while private.
@@ -1546,7 +1547,7 @@ fetch_server() {
         step "Building from source (hours - the prebuilt artifact exists to avoid this)"
         if [ "$CHECK" = 1 ]; then
             log "would clone $CORE_REPO@$CORE_COMMIT + $PB_REPO@$PB_COMMIT into $ROOT/src-build and install into $ROOT"
-            log "would fetch $SELF_REPO@$SELF_REF as a tarball for modules/mod-creature-gear, modules/mod-hardcore, modules/mod-survivor, modules/mod-mercenaries, modules/mod-runewords, modules/mod-creature-affixes, modules/mod-faction-invasion, modules/mod-dungeon-maps, sql/custom/db_world, patches/playerbots-player-centric.patch and patches/invasion-stat-scale.patch"
+            log "would fetch $SELF_REPO@$SELF_REF as a tarball for modules/mod-creature-gear, modules/mod-hardcore, modules/mod-survivor, modules/mod-mercenaries, modules/mod-runewords, modules/mod-creature-affixes, modules/mod-faction-invasion, modules/mod-dungeon-maps, modules/mod-hunter-killer, sql/custom/db_world, patches/playerbots-player-centric.patch and patches/invasion-stat-scale.patch"
             return 0
         fi
         local src="$ROOT/src-build"
@@ -1667,8 +1668,8 @@ fetch_self_module() {   # fetch_self_module DEST-PARENT SQL-PARENT - this repo's
         '*/modules/mod-creature-gear*' '*/modules/mod-hardcore*' \
         '*/modules/mod-survivor*' '*/modules/mod-mercenaries*' '*/modules/mod-runewords*' \
         '*/modules/mod-creature-affixes*' '*/modules/mod-faction-invasion*' \
-        '*/modules/mod-dungeon-maps*' \
-        || { rm -f "$tarball"; die "cannot extract modules/mod-creature-gear, modules/mod-hardcore, modules/mod-survivor, modules/mod-mercenaries, modules/mod-runewords, modules/mod-creature-affixes, modules/mod-faction-invasion and modules/mod-dungeon-maps out of $SELF_REPO@$SELF_REF"; }
+        '*/modules/mod-dungeon-maps*' '*/modules/mod-hunter-killer*' \
+        || { rm -f "$tarball"; die "cannot extract modules/mod-creature-gear, modules/mod-hardcore, modules/mod-survivor, modules/mod-mercenaries, modules/mod-runewords, modules/mod-creature-affixes, modules/mod-faction-invasion, modules/mod-dungeon-maps and modules/mod-hunter-killer out of $SELF_REPO@$SELF_REF"; }
     if [ -n "$sql_parent" ]; then
         # Same strip: "<repo>-<ref>/sql/custom/db_world/..." becomes
         # "<sql_parent>/custom/db_world/...", which is the CUSTOM include the base
@@ -1709,7 +1710,9 @@ fetch_self_module() {   # fetch_self_module DEST-PARENT SQL-PARENT - this repo's
         || die "$SELF_REPO@$SELF_REF carries no modules/mod-faction-invasion (wrong SELF_REF?)"
     [ -d "$parent/mod-dungeon-maps" ] \
         || die "$SELF_REPO@$SELF_REF carries no modules/mod-dungeon-maps (wrong SELF_REF?)"
-    log "source at $parent/mod-creature-gear, $parent/mod-hardcore, $parent/mod-survivor, $parent/mod-mercenaries, $parent/mod-runewords, $parent/mod-creature-affixes, $parent/mod-faction-invasion and $parent/mod-dungeon-maps"
+    [ -d "$parent/mod-hunter-killer" ] \
+        || die "$SELF_REPO@$SELF_REF carries no modules/mod-hunter-killer (wrong SELF_REF?)"
+    log "source at $parent/mod-creature-gear, $parent/mod-hardcore, $parent/mod-survivor, $parent/mod-mercenaries, $parent/mod-runewords, $parent/mod-creature-affixes, $parent/mod-faction-invasion, $parent/mod-dungeon-maps and $parent/mod-hunter-killer"
     [ -n "$sql_parent" ] && log "custom sql at $sql_parent/custom/db_world"
     return 0
 }
@@ -1904,7 +1907,7 @@ SQL
 write_configs() {
     step "Configuration"
     if [ "$CHECK" = 1 ]; then
-        log "would write $CONF_DIR/{authserver,worldserver}.conf, $CONF_DIR/modules/{playerbots,mod-creature-gear,mod_hardcore,mod-survivor,mod-runewords,mod-creature-affixes,mod-faction-invasion,mod-dungeon-maps,mod-mercenaries}.conf and $ROOT/logs"
+        log "would write $CONF_DIR/{authserver,worldserver}.conf, $CONF_DIR/modules/{playerbots,mod-creature-gear,mod_hardcore,mod-survivor,mod-runewords,mod-creature-affixes,mod-faction-invasion,mod-dungeon-maps,mod-hunter-killer,mod-mercenaries}.conf and $ROOT/logs"
         return 0
     fi
     [ -n "$BIN_DIR" ] || layout_check
@@ -2262,11 +2265,12 @@ run_checks() {   # run_checks FIX(0|1)
     local ca="$CONF_DIR/modules/mod-creature-affixes.conf"
     local fvi="$CONF_DIR/modules/mod-faction-invasion.conf"
     local dm="$CONF_DIR/modules/mod-dungeon-maps.conf"
+    local hk="$CONF_DIR/modules/mod-hunter-killer.conf"
     local pw="$CONF_DIR/modules/mod-mercenaries.conf"
-    if [ -f "$ws" ] && [ -f "$as" ] && [ -f "$pb" ] && [ -f "$cg" ] && [ -f "$hc" ] && [ -f "$sv" ] && [ -f "$rw" ] && [ -f "$ca" ] && [ -f "$fvi" ] && [ -f "$dm" ] && [ -f "$pw" ]; then
-        ok "configs present: worldserver.conf, authserver.conf, modules/playerbots.conf, modules/mod-creature-gear.conf, modules/mod_hardcore.conf, modules/mod-survivor.conf, modules/mod-runewords.conf, modules/mod-creature-affixes.conf, modules/mod-faction-invasion.conf, modules/mod-dungeon-maps.conf, modules/mod-mercenaries.conf"
+    if [ -f "$ws" ] && [ -f "$as" ] && [ -f "$pb" ] && [ -f "$cg" ] && [ -f "$hc" ] && [ -f "$sv" ] && [ -f "$rw" ] && [ -f "$ca" ] && [ -f "$fvi" ] && [ -f "$dm" ] && [ -f "$hk" ] && [ -f "$pw" ]; then
+        ok "configs present: worldserver.conf, authserver.conf, modules/playerbots.conf, modules/mod-creature-gear.conf, modules/mod_hardcore.conf, modules/mod-survivor.conf, modules/mod-runewords.conf, modules/mod-creature-affixes.conf, modules/mod-faction-invasion.conf, modules/mod-dungeon-maps.conf, modules/mod-hunter-killer.conf, modules/mod-mercenaries.conf"
     else
-        bad "configs incomplete (worldserver.conf/authserver.conf/modules/playerbots.conf/modules/mod-creature-gear.conf/modules/mod_hardcore.conf/modules/mod-survivor.conf/modules/mod-runewords.conf/modules/mod-creature-affixes.conf/modules/mod-faction-invasion.conf/modules/mod-dungeon-maps.conf/modules/mod-mercenaries.conf)"
+        bad "configs incomplete (worldserver.conf/authserver.conf/modules/playerbots.conf/modules/mod-creature-gear.conf/modules/mod_hardcore.conf/modules/mod-survivor.conf/modules/mod-runewords.conf/modules/mod-creature-affixes.conf/modules/mod-faction-invasion.conf/modules/mod-dungeon-maps.conf/modules/mod-hunter-killer.conf/modules/mod-mercenaries.conf)"
         if [ "$fix" = 1 ]; then FIXES=$((FIXES + 1)); warn "rewriting the configs"; write_configs || true; fi
     fi
     local key problems=0
@@ -2468,6 +2472,25 @@ run_checks() {   # run_checks FIX(0|1)
             fi
         fi
     fi
+    if [ -f "$hk" ] && load_conf_lib 1; then
+        local hk_default hk_key hk_val hk_bad="" hk_absent=""
+        for hk_default in "${HUNTER_KILLER_CONF_DEFAULTS[@]}"; do
+            hk_key="${hk_default%%=*}"
+            hk_val="$(conf_get "$hk" "$hk_key")"
+            if [ -z "$hk_val" ]; then hk_absent="$hk_absent $hk_key"
+            elif ! hunter_killer_value_ok "$hk_key" "$hk_val"; then hk_bad="$hk_bad $hk_key=$hk_val"; fi
+        done
+        if [ -z "$hk_bad" ] && [ -z "$hk_absent" ]; then
+            ok "mod-hunter-killer.conf: Enable=$(conf_get "$hk" HunterKiller.Enable) Chance=$(conf_get "$hk" HunterKiller.ChancePercent)% MaxHunters=$(conf_get "$hk" HunterKiller.MaxHunters) AccountPool=$(conf_get "$hk" HunterKiller.AccountPoolSize)"
+        else
+            if [ -n "$hk_bad" ]; then bad "mod-hunter-killer.conf: unusable value(s):$hk_bad"; fi
+            if [ -n "$hk_absent" ]; then bad "mod-hunter-killer.conf: key(s) the live file predates:$hk_absent (the artifact ships them; --repair appends the shipped defaults)"; fi
+            if [ "$fix" = 1 ]; then
+                FIXES=$((FIXES + 1))
+                conf_defaults "$hk" hunter_killer_value_ok mod-hunter-killer.conf "${HUNTER_KILLER_CONF_DEFAULTS[@]}"
+            fi
+        fi
+    fi
     if [ -f "$CONF_DIR/modules/mod-mercenaries.conf" ] &&
        { [ -f "$CONF_DIR/modules/mod-pawn.conf" ] || [ -f "$CONF_DIR/modules/mod-pawn.conf.dist" ]; }; then
         # The module was mod-pawn before it was mod-mercenaries. The core loads every modules/*.conf,
@@ -2615,7 +2638,7 @@ run_checks() {   # run_checks FIX(0|1)
             if [ "$fix" = 1 ]; then FIXES=$((FIXES + 1)); ensure_client_data || true; fi
         fi
     done
-    for d in "$SRC_DIR/data/sql" "$SRC_DIR/modules/mod-playerbots/data/sql" "$SRC_DIR/modules/mod-creature-gear/data/sql" "$SRC_DIR/modules/mod-survivor/data/sql" "$SRC_DIR/modules/mod-creature-affixes/data/sql" "$SRC_DIR/modules/mod-faction-invasion/data/sql" "$SRC_DIR/modules/mod-dungeon-maps/data/sql"; do
+    for d in "$SRC_DIR/data/sql" "$SRC_DIR/modules/mod-playerbots/data/sql" "$SRC_DIR/modules/mod-creature-gear/data/sql" "$SRC_DIR/modules/mod-survivor/data/sql" "$SRC_DIR/modules/mod-creature-affixes/data/sql" "$SRC_DIR/modules/mod-faction-invasion/data/sql" "$SRC_DIR/modules/mod-dungeon-maps/data/sql" "$SRC_DIR/modules/mod-hunter-killer/data/sql"; do
         if [ -d "$d" ]; then ok "sql sources: $d"; else
             bad "sql sources missing: $d (the DB updater cannot run)"
             if [ "$fix" = 1 ]; then warn "re-run the install to restore them: bash thor-install.sh --force"; fi

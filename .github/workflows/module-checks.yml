@@ -141,6 +141,13 @@ jobs:
         # reuses gen_loot_bags.py, so it needs the same core checkout.
         run: python3 scripts/faction-invasion/gen_invasion.py --core "$GITHUB_WORKSPACE/core" --check
 
+      - name: Check the generated hunter-killer SQL is what its generator writes
+        # The raid item pool is committed because the realm applies it from
+        # data/sql/world/base, so a run whose output differs from the committed file is a data
+        # patch that has drifted from the pinned dumps. The generator reads the same core checkout
+        # and reuses the loot-bag generator's helpers.
+        run: python3 scripts/hunter-killer/gen_hunter_killer.py --core "$GITHUB_WORKSPACE/core" --check
+
       - name: No module commits a characters transaction synchronously
         # CharacterDatabase.DirectCommitTransaction runs the transaction on the synchronous
         # characters connection, which never prepares the CONNECTION_ASYNC statements - and

@@ -87,6 +87,14 @@ ref = "main"                                                 # SELF_REF in thor-
 # thor-install.sh --from-source fetches the same tree as a tarball. It ships the Deadmines
 # definition row and the custom map/return item templates in data/sql/world/base.
 
+[module.hunter_killer]
+repo = "https://github.com/nick-monto/acore-thor-selfhost"   # in-repo module, not a clone of its own
+path = "modules/mod-hunter-killer"                           # loader symbol Addmod_hunter_killerScripts()
+ref = "main"                                                 # SELF_REF in thor-install.sh (overridable)
+# The three server workflows copy this module out of their checkout of this repo, and
+# thor-install.sh --from-source fetches the same tree as a tarball. It ships the generated
+# raid item pool in data/sql/world/base and its pseudo-PvP hunt conf.
+
 [data.client_data]
 url = "https://github.com/wowgaming/client-data/releases/download/v20.0/data.zip"
 size = 1196168257

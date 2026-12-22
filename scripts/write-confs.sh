@@ -93,6 +93,21 @@ DUNGEON_MAPS_CONF_DEFAULTS=(
     "DungeonMaps.ReturnItemEntry=92001"
     "DungeonMaps.Debug=0"
 )
+# mod-hunter-killer's conf keys with the values its shipped .dist carries.
+HUNTER_KILLER_CONF_DEFAULTS=(
+    "HunterKiller.Enable=1"
+    "HunterKiller.CheckIntervalSec=60"
+    "HunterKiller.ChancePercent=5"
+    "HunterKiller.CooldownMinutes=30"
+    "HunterKiller.MaxHunters=5"
+    "HunterKiller.LevelOffset=3"
+    "HunterKiller.GearVariancePercent=25"
+    "HunterKiller.HuntTimeoutMinutes=15"
+    "HunterKiller.AccountPoolSize=4"
+    "HunterKiller.AccountPrefix=hkbot"
+    "HunterKiller.AccountPassword=hunterkiller"
+    "HunterKiller.Debug=0"
+)
 # mod-mercenaries's conf keys with the values its shipped .dist carries, as KEY=DEFAULT. Same
 # contract as the survivor list: a key outside its range is silently replaced by the module's own
 # fallback, so wc_write_all() restores it from here.
@@ -321,6 +336,35 @@ dungeon_maps_value_ok() {   # dungeon_maps_value_ok KEY VALUE - true when VALUE 
             [ "$val" -eq 0 ] || [ "$val" -eq 1 ] ;;
         DungeonMaps.MapItemEntry|DungeonMaps.ReturnItemEntry)
             [ "$val" -ge 1 ] && [ "$val" -le 10000000 ] ;;
+        *) return 1 ;;
+    esac
+}
+
+hunter_killer_value_ok() {   # hunter_killer_value_ok KEY VALUE - true when VALUE is one the module accepts
+    local key="$1" val="$2"
+    case "$key" in
+        HunterKiller.AccountPrefix|HunterKiller.AccountPassword)
+            # Non-empty string values, settled before the numeric guard below.
+            if [ -n "$val" ]; then return 0; else return 1; fi ;;
+    esac
+    case "$val" in ''|*[!0-9]*) return 1 ;; esac
+    case "$key" in
+        HunterKiller.Enable|HunterKiller.Debug)
+            [ "$val" -eq 0 ] || [ "$val" -eq 1 ] ;;
+        HunterKiller.CheckIntervalSec)
+            [ "$val" -ge 1 ] && [ "$val" -le 3600 ] ;;
+        HunterKiller.ChancePercent|HunterKiller.GearVariancePercent)
+            [ "$val" -ge 0 ] && [ "$val" -le 100 ] ;;
+        HunterKiller.CooldownMinutes)
+            [ "$val" -ge 0 ] && [ "$val" -le 1440 ] ;;
+        HunterKiller.MaxHunters)
+            [ "$val" -ge 1 ] && [ "$val" -le 10 ] ;;
+        HunterKiller.LevelOffset)
+            [ "$val" -ge 0 ] && [ "$val" -le 5 ] ;;
+        HunterKiller.HuntTimeoutMinutes)
+            [ "$val" -ge 1 ] && [ "$val" -le 120 ] ;;
+        HunterKiller.AccountPoolSize)
+            [ "$val" -ge 1 ] && [ "$val" -le 16 ] ;;
         *) return 1 ;;
     esac
 }
@@ -609,6 +653,13 @@ wc_write_all() {
         wc_log "mod-dungeon-maps.conf: Enable=$(wc_get_conf "$dm" DungeonMaps.Enable) MapItem=$(wc_get_conf "$dm" DungeonMaps.MapItemEntry) ReturnItem=$(wc_get_conf "$dm" DungeonMaps.ReturnItemEntry)"
     else
         wc_warn "no $WC_CONF_DIR/modules/mod-dungeon-maps.conf.dist - the artifact was built without the module, dungeon maps are unavailable"
+    fi
+    if [ -f "$WC_CONF_DIR/modules/mod-hunter-killer.conf.dist" ] || [ -f "$WC_CONF_DIR/modules/mod-hunter-killer.conf" ]; then
+        hk="$(wc_conf_pair "$WC_CONF_DIR" modules/mod-hunter-killer)"
+        conf_defaults "$hk" hunter_killer_value_ok mod-hunter-killer.conf "${HUNTER_KILLER_CONF_DEFAULTS[@]}"
+        wc_log "mod-hunter-killer.conf: Enable=$(wc_get_conf "$hk" HunterKiller.Enable) Chance=$(wc_get_conf "$hk" HunterKiller.ChancePercent)% MaxHunters=$(wc_get_conf "$hk" HunterKiller.MaxHunters) AccountPool=$(wc_get_conf "$hk" HunterKiller.AccountPoolSize)"
+    else
+        wc_warn "no $WC_CONF_DIR/modules/mod-hunter-killer.conf.dist - the artifact was built without the module, hunter killer is unavailable"
     fi
     if [ -f "$WC_CONF_DIR/modules/mod-mercenaries.conf.dist" ] || [ -f "$WC_CONF_DIR/modules/mod-mercenaries.conf" ]; then
         pw="$(wc_conf_pair "$WC_CONF_DIR" modules/mod-mercenaries)"

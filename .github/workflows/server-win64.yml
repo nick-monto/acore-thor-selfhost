@@ -358,7 +358,8 @@ jobs:
           Copy-Item -Recurse -Force 'modules/mod-creature-affixes' 'src/core/modules/mod-creature-affixes'
           Copy-Item -Recurse -Force 'modules/mod-faction-invasion' 'src/core/modules/mod-faction-invasion'
           Copy-Item -Recurse -Force 'modules/mod-dungeon-maps' 'src/core/modules/mod-dungeon-maps'
-          foreach ($module in @('mod-playerbots', 'mod-creature-gear', 'mod-hardcore', 'mod-survivor', 'mod-mercenaries', 'mod-runewords', 'mod-creature-affixes', 'mod-faction-invasion', 'mod-dungeon-maps')) {
+          Copy-Item -Recurse -Force 'modules/mod-hunter-killer' 'src/core/modules/mod-hunter-killer'
+          foreach ($module in @('mod-playerbots', 'mod-creature-gear', 'mod-hardcore', 'mod-survivor', 'mod-mercenaries', 'mod-runewords', 'mod-creature-affixes', 'mod-faction-invasion', 'mod-dungeon-maps', 'mod-hunter-killer')) {
             if (-not (Test-Path "src/core/modules/$module/src")) { Fail "$module has no src/ directory under src/core/modules; the core would not discover it" }
           }
 
@@ -517,6 +518,7 @@ jobs:
             @{ File = 'mod-creature-affixes.conf.dist'; Keys = @('CreatureAffixes.Enable = 1') },
             @{ File = 'mod-faction-invasion.conf.dist'; Keys = @('FactionInvasion.Enable = 1') },
             @{ File = 'mod-dungeon-maps.conf.dist'; Keys = @('DungeonMaps.Enable = 1') },
+            @{ File = 'mod-hunter-killer.conf.dist'; Keys = @('HunterKiller.Enable = 1') },
             @{ File = 'playerbots.conf.dist'; Keys = @('Playerbots.RandomBotNearPlayers = 0') }
           )
           foreach ($conf in $moduleConfs) {
@@ -670,7 +672,8 @@ jobs:
             "$env:PREFIX\src\modules\mod-survivor\data",
             "$env:PREFIX\src\modules\mod-creature-affixes\data",
             "$env:PREFIX\src\modules\mod-faction-invasion\data",
-            "$env:PREFIX\src\modules\mod-dungeon-maps\data" | Out-Null
+            "$env:PREFIX\src\modules\mod-dungeon-maps\data",
+            "$env:PREFIX\src\modules\mod-hunter-killer\data" | Out-Null
           Copy-Item -Recurse -Force 'src/core/data/sql' "$env:PREFIX\src\data\sql"
           Copy-Item -Recurse -Force 'src/playerbots/data/sql' "$env:PREFIX\src\modules\mod-playerbots\data\sql"
           Copy-Item -Recurse -Force 'src/core/modules/mod-creature-gear/data/sql' "$env:PREFIX\src\modules\mod-creature-gear\data\sql"
@@ -678,6 +681,7 @@ jobs:
           Copy-Item -Recurse -Force 'src/core/modules/mod-creature-affixes/data/sql' "$env:PREFIX\src\modules\mod-creature-affixes\data\sql"
           Copy-Item -Recurse -Force 'src/core/modules/mod-faction-invasion/data/sql' "$env:PREFIX\src\modules\mod-faction-invasion\data\sql"
           Copy-Item -Recurse -Force 'src/core/modules/mod-dungeon-maps/data/sql' "$env:PREFIX\src\modules\mod-dungeon-maps\data\sql"
+          Copy-Item -Recurse -Force 'src/core/modules/mod-hunter-killer/data/sql' "$env:PREFIX\src\modules\mod-hunter-killer\data\sql"
           # The CUSTOM slot is already registered in the base database
           # (data/sql/base/db_world/updates_include.sql), so the loot-bag and portal patches ride
           # in under the core's own data/sql/custom/db_world directory.
@@ -686,7 +690,7 @@ jobs:
 
           # Count instead of trusting the copies: one level wrong here and the DB updater finds
           # nothing to apply, on a host where the operator only sees an empty world.
-          foreach ($relative in @('data\sql', 'modules\mod-playerbots\data\sql', 'modules\mod-creature-gear\data\sql', 'modules\mod-survivor\data\sql', 'modules\mod-creature-affixes\data\sql', 'modules\mod-faction-invasion\data\sql', 'modules\mod-dungeon-maps\data\sql', 'data\sql\custom\db_world')) {
+          foreach ($relative in @('data\sql', 'modules\mod-playerbots\data\sql', 'modules\mod-creature-gear\data\sql', 'modules\mod-survivor\data\sql', 'modules\mod-creature-affixes\data\sql', 'modules\mod-faction-invasion\data\sql', 'modules\mod-dungeon-maps\data\sql', 'modules\mod-hunter-killer\data\sql', 'data\sql\custom\db_world')) {
             $dir = Join-Path $env:PREFIX "src\$relative"
             if (-not (Test-Path -LiteralPath $dir)) { Fail "$dir does not exist" }
             $count = @(Get-ChildItem -LiteralPath $dir -Recurse -File | Where-Object Name -like '*.sql').Count
@@ -749,7 +753,7 @@ jobs:
           $notes = (@(
             "Rolling windows/x64 server build: AzerothCore core $($env:CORE_COMMIT) + mod-playerbots $($env:PB_COMMIT), this repository at $shortSha (run $($env:GITHUB_SERVER_URL)/$($env:GITHUB_REPOSITORY)/actions/runs/$($env:GITHUB_RUN_ID)). Compiled with MSVC (Visual Studio 2022) on windows-2022."
             "Artifact sha256: $hash. Compare it with the downloaded acore-server-win64.zip before unpacking; acore-server-win64.zip.sha256 beside the asset carries the same value in sha256sum form."
-            "Modules: mod-playerbots (the bot population, with the player-centric distribution patch that keeps random bots in the zones real players are in), mod-creature-gear (humanoids visibly wear the gear they can drop), mod-hardcore (opt-in one-death ruleset, ghost by default), mod-survivor (death drops everything carried into a lootable container), mod-mercenaries (named bots recruited at any innkeeper, levelling with you inside a two-level window), mod-runewords (rune items drop on a level ladder from El to Zod and a word's pattern held in one container grants its auras), mod-creature-affixes (prefix, affix and hidden size rolls on world spawns), mod-faction-invasion (random themed mob waves with an owner-only reward chest and map markers)."
+            "Modules: mod-playerbots (the bot population, with the player-centric distribution patch that keeps random bots in the zones real players are in), mod-creature-gear (humanoids visibly wear the gear they can drop), mod-hardcore (opt-in one-death ruleset, ghost by default), mod-survivor (death drops everything carried into a lootable container), mod-mercenaries (named bots recruited at any innkeeper, levelling with you inside a two-level window), mod-runewords (rune items drop on a level ladder from El to Zod and a word's pattern held in one container grants its auras), mod-creature-affixes (prefix, affix and hidden size rolls on world spawns), mod-faction-invasion (random themed mob waves with an owner-only reward chest and map markers), mod-hunter-killer (random pseudo-PvP hunts: a real player is warned, force-flagged and pursued by opposite-faction bot hunters)."
             "No PDBs and no client data ride the artifact: the installer downloads the pinned wowgaming/client-data zip and verifies its sha256 itself. Install with scripts/windows-install.ps1 from an elevated PowerShell session; its default -ReleaseUrl points at this release's tag rather than at releases/latest, which stays the arm64 build."
           ) -join "`n`n")
           Set-Content -Path (Join-Path $env:GITHUB_WORKSPACE 'release-notes-win64.md') -Value $notes -Encoding utf8
@@ -803,6 +807,7 @@ jobs:
             @{ File = 'mod-creature-affixes.conf.dist'; Keys = @('CreatureAffixes.Enable = 1') },
             @{ File = 'mod-faction-invasion.conf.dist'; Keys = @('FactionInvasion.Enable = 1') },
             @{ File = 'mod-dungeon-maps.conf.dist'; Keys = @('DungeonMaps.Enable = 1') },
+            @{ File = 'mod-hunter-killer.conf.dist'; Keys = @('HunterKiller.Enable = 1') },
             @{ File = 'playerbots.conf.dist'; Keys = @('Playerbots.RandomBotNearPlayers = 0') }
           )
           foreach ($conf in $moduleConfs) {
@@ -819,7 +824,7 @@ jobs:
           foreach ($dll in $bundled) { Assert-File (Join-Path $root $dll) "the bundled $dll at the zip root" }
           Write-Host "verified $($bundled.Count) bundled DLL(s) at the zip root: $($bundled -join ', ')"
 
-          foreach ($relative in @('src\data\sql', 'src\modules\mod-playerbots\data\sql', 'src\modules\mod-creature-gear\data\sql', 'src\modules\mod-survivor\data\sql', 'src\modules\mod-creature-affixes\data\sql', 'src\modules\mod-faction-invasion\data\sql', 'src\data\sql\custom\db_world')) {
+          foreach ($relative in @('src\data\sql', 'src\modules\mod-playerbots\data\sql', 'src\modules\mod-creature-gear\data\sql', 'src\modules\mod-survivor\data\sql', 'src\modules\mod-creature-affixes\data\sql', 'src\modules\mod-faction-invasion\data\sql', 'src\modules\mod-hunter-killer\data\sql', 'src\data\sql\custom\db_world')) {
             $dir = Join-Path $root $relative
             if (-not (Test-Path -LiteralPath $dir)) { Fail "$relative is missing from the packaged artifact" }
             $count = @(Get-ChildItem -LiteralPath $dir -Recurse -File | Where-Object Name -like '*.sql').Count

@@ -334,6 +334,22 @@ $DungeonMapsConfDefaults = @(
     'DungeonMaps.Debug=0'
 )
 
+# mod-hunter-killer's conf keys with the values its shipped .dist carries.
+$HunterKillerConfDefaults = @(
+    'HunterKiller.Enable=1'
+    'HunterKiller.CheckIntervalSec=60'
+    'HunterKiller.ChancePercent=5'
+    'HunterKiller.CooldownMinutes=30'
+    'HunterKiller.MaxHunters=5'
+    'HunterKiller.LevelOffset=3'
+    'HunterKiller.GearVariancePercent=25'
+    'HunterKiller.HuntTimeoutMinutes=15'
+    'HunterKiller.AccountPoolSize=4'
+    'HunterKiller.AccountPrefix=hkbot'
+    'HunterKiller.AccountPassword=hunterkiller'
+    'HunterKiller.Debug=0'
+)
+
 # mod-mercenaries's conf keys with the values its shipped .dist carries. Same contract as the
 # survivor list: a key outside its range is silently replaced by the module's own fallback, so
 # Write-Configs() restores it from here. The pool lists (Mercenary.Voice, Mercenary.VoiceLine.*,
@@ -1371,6 +1387,34 @@ function Test-DungeonMapsValueOk {
     }
 }
 
+function Test-HunterKillerValueOk {
+    <# Test-HunterKillerValueOk KEY VALUE - true when mod-hunter-killer accepts VALUE. #>
+    param(
+        [string]$Key,
+        [string]$Value
+    )
+    if ($Key -in @('HunterKiller.AccountPrefix', 'HunterKiller.AccountPassword')) {
+        return (-not [string]::IsNullOrEmpty($Value))
+    }
+    if ($Value -notmatch '^[0-9]+$') { return $false }
+    $n = [int64]$Value
+    switch -CaseSensitive ($Key) {
+        { $_ -in @('HunterKiller.Enable', 'HunterKiller.Debug') } {
+            return ($n -eq 0 -or $n -eq 1)
+        }
+        'HunterKiller.CheckIntervalSec' { return ($n -ge 1 -and $n -le 3600) }
+        { $_ -in @('HunterKiller.ChancePercent', 'HunterKiller.GearVariancePercent') } {
+            return ($n -ge 0 -and $n -le 100)
+        }
+        'HunterKiller.CooldownMinutes' { return ($n -ge 0 -and $n -le 1440) }
+        'HunterKiller.MaxHunters' { return ($n -ge 1 -and $n -le 10) }
+        'HunterKiller.LevelOffset' { return ($n -ge 0 -and $n -le 5) }
+        'HunterKiller.HuntTimeoutMinutes' { return ($n -ge 1 -and $n -le 120) }
+        'HunterKiller.AccountPoolSize' { return ($n -ge 1 -and $n -le 16) }
+        default { return $false }
+    }
+}
+
 function Test-CreatureAffixesValueOk {
     <# Test-CreatureAffixesValueOk KEY VALUE - true when mod-creature-affixes accepts VALUE. #>
     param(
@@ -2096,7 +2140,7 @@ function Write-Configs {
     Step 'Configuration'
     if ($script:DryRun) {
         Log "would write $script:ConfDir\{authserver,worldserver}.conf"
-        Log "would write $script:ConfDir\modules\{playerbots,mod-creature-gear,mod_hardcore,mod-survivor,mod-runewords,mod-creature-affixes,mod-faction-invasion,mod-dungeon-maps,mod-mercenaries}.conf"
+        Log "would write $script:ConfDir\modules\{playerbots,mod-creature-gear,mod_hardcore,mod-survivor,mod-runewords,mod-creature-affixes,mod-faction-invasion,mod-dungeon-maps,mod-hunter-killer,mod-mercenaries}.conf"
         Log "would create $script:LogsDir"
         return
     }
@@ -2311,6 +2355,18 @@ function Write-Configs {
             (Get-Conf $dm 'DungeonMaps.ReturnItemEntry'))
     } else {
         Warn "no $moduleConf\mod-dungeon-maps.conf.dist - the artifact was built without the module, dungeon maps are unavailable"
+    }
+
+    if ((Test-Path -LiteralPath (Join-Path $moduleConf 'mod-hunter-killer.conf.dist')) -or
+        (Test-Path -LiteralPath (Join-Path $moduleConf 'mod-hunter-killer.conf'))) {
+        $hk = Get-ConfPair 'modules\mod-hunter-killer'
+        Set-ConfDefaults -File $hk -Check { param($k, $v) Test-HunterKillerValueOk -Key $k -Value $v } `
+            -Label 'mod-hunter-killer.conf' -Defaults $HunterKillerConfDefaults
+        Log ("mod-hunter-killer.conf: Enable={0} Chance={1}% MaxHunters={2} AccountPool={3}" -f `
+            (Get-Conf $hk 'HunterKiller.Enable'), (Get-Conf $hk 'HunterKiller.ChancePercent'), `
+            (Get-Conf $hk 'HunterKiller.MaxHunters'), (Get-Conf $hk 'HunterKiller.AccountPoolSize'))
+    } else {
+        Warn "no $moduleConf\mod-hunter-killer.conf.dist - the artifact was built without the module, hunter killer is unavailable"
     }
 
     if ((Test-Path -LiteralPath (Join-Path $moduleConf 'mod-mercenaries.conf.dist')) -or
@@ -3404,14 +3460,15 @@ function Invoke-Checks {
     $ca = Join-Path $moduleConf 'mod-creature-affixes.conf'
     $fvi = Join-Path $moduleConf 'mod-faction-invasion.conf'
     $dm = Join-Path $moduleConf 'mod-dungeon-maps.conf'
+    $hk = Join-Path $moduleConf 'mod-hunter-killer.conf'
     $pw = Join-Path $moduleConf 'mod-mercenaries.conf'
-    $confFiles = @($ws, $as, $pb, $cg, $hc, $sv, $rw, $ca, $fvi, $dm, $pw)
+    $confFiles = @($ws, $as, $pb, $cg, $hc, $sv, $rw, $ca, $fvi, $dm, $hk, $pw)
     $confMissing = @()
     foreach ($file in $confFiles) {
         if (-not (Test-Path -LiteralPath $file)) { $confMissing += $file }
     }
     if ($confMissing.Count -eq 0) {
-        Ok 'configs present: worldserver.conf, authserver.conf, modules\playerbots.conf, modules\mod-creature-gear.conf, modules\mod_hardcore.conf, modules\mod-survivor.conf, modules\mod-runewords.conf, modules\mod-creature-affixes.conf, modules\mod-faction-invasion.conf, modules\mod-dungeon-maps.conf, modules\mod-mercenaries.conf'
+        Ok 'configs present: worldserver.conf, authserver.conf, modules\playerbots.conf, modules\mod-creature-gear.conf, modules\mod_hardcore.conf, modules\mod-survivor.conf, modules\mod-runewords.conf, modules\mod-creature-affixes.conf, modules\mod-faction-invasion.conf, modules\mod-dungeon-maps.conf, modules\mod-hunter-killer.conf, modules\mod-mercenaries.conf'
     } else {
         Bad ("configs incomplete, missing: {0}" -f ($confMissing -join ', '))
         if ($Fix) {
@@ -3645,6 +3702,31 @@ function Invoke-Checks {
         }
     }
 
+    if (Test-Path -LiteralPath $hk) {
+        $hkAbsent = @()
+        $hkBad = @()
+        foreach ($default in $HunterKillerConfDefaults) {
+            $eq = $default.IndexOf('=')
+            $key = $default.Substring(0, $eq)
+            $value = Get-Conf $hk $key
+            if ($value -eq '') { $hkAbsent += $key }
+            elseif (-not (Test-HunterKillerValueOk -Key $key -Value $value)) { $hkBad += ("{0}={1}" -f $key, $value) }
+        }
+        if ($hkAbsent.Count -eq 0 -and $hkBad.Count -eq 0) {
+            Ok ("mod-hunter-killer.conf: Enable={0} Chance={1}% MaxHunters={2} AccountPool={3}" -f `
+                (Get-Conf $hk 'HunterKiller.Enable'), (Get-Conf $hk 'HunterKiller.ChancePercent'), `
+                (Get-Conf $hk 'HunterKiller.MaxHunters'), (Get-Conf $hk 'HunterKiller.AccountPoolSize'))
+        } else {
+            if ($hkBad.Count -gt 0) { Bad ("mod-hunter-killer.conf: unusable value(s): {0}" -f ($hkBad -join ' ')) }
+            if ($hkAbsent.Count -gt 0) { Bad ("mod-hunter-killer.conf: key(s) the live file predates: {0} (-Repair appends the shipped defaults)" -f ($hkAbsent -join ' ')) }
+            if ($Fix) {
+                $script:Fixes = $script:Fixes + 1
+                Set-ConfDefaults -File $hk -Check { param($k, $v) Test-HunterKillerValueOk -Key $k -Value $v } `
+                    -Label 'mod-hunter-killer.conf' -Defaults $HunterKillerConfDefaults
+            }
+        }
+    }
+
     if ((Test-Path -LiteralPath $pw) -and ((Test-Path -LiteralPath (Join-Path $moduleConf 'mod-pawn.conf')) -or
         (Test-Path -LiteralPath (Join-Path $moduleConf 'mod-pawn.conf.dist')))) {
         # The core loads every modules\*.conf, so the old file from the module's previous name
@@ -3829,6 +3911,7 @@ function Invoke-Checks {
         (Join-Path $script:SrcDir 'modules\mod-creature-affixes\data\sql')
         (Join-Path $script:SrcDir 'modules\mod-faction-invasion\data\sql')
         (Join-Path $script:SrcDir 'modules\mod-dungeon-maps\data\sql')
+        (Join-Path $script:SrcDir 'modules\mod-hunter-killer\data\sql')
     )
     foreach ($path in $sqlSources) {
         if (Test-Path -LiteralPath $path) {

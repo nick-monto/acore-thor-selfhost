@@ -1,0 +1,107 @@
+[worldserver]
+
+########################################
+# mod-hunter-killer configuration
+########################################
+#
+# Random pseudo-PvP hunts: a real player in the open world is warned
+# "You are being hunted.", force-flagged for PvP, and pursued by one
+# opposite-faction Playerbot per online group member (including mercenary
+# bots), capped by MaxHunters. Hunters are level +3 and use average item level
+# +/-25%; at hunter levels 60/70/80 they draw from the actual raid loot-table
+# item pool generated into hunter_killer_10_raid_items.sql.
+#
+# Hunter bots are disposable characters on dedicated accounts. They are
+# created on demand and deleted after death, once mod-survivor has created the
+# no-mail container (Survivor.BotDropContainer must remain 1).
+#
+
+#
+#    HunterKiller.Enable
+#        Master on/off switch.
+#        Default: 1
+#
+HunterKiller.Enable = 1
+
+#
+#    HunterKiller.CheckIntervalSec
+#        How often each eligible player gets a random hunt roll.
+#        Default: 60
+#
+HunterKiller.CheckIntervalSec = 60
+
+#
+#    HunterKiller.ChancePercent
+#        Chance per eligible player per check. 0 disables random starts while
+#        leaving the GM command available.
+#        Default: 5
+#
+HunterKiller.ChancePercent = 5
+
+#
+#    HunterKiller.CooldownMinutes
+#        Per-player cooldown after a hunt ends.
+#        Default: 30
+#
+HunterKiller.CooldownMinutes = 30
+
+#
+#    HunterKiller.MaxHunters
+#        Upper bound on the number of hunters in one hunt. The party is counted
+#        1:1 including mercenary bots, then clamped to this value.
+#        Default: 5
+#
+HunterKiller.MaxHunters = 5
+
+#
+#    HunterKiller.LevelOffset
+#        Hunter level is the target's level plus this, capped at 80.
+#        Default: 3
+#
+HunterKiller.LevelOffset = 3
+
+#
+#    HunterKiller.GearVariancePercent
+#        Non-raid hunters are geared around the target's average equipped item
+#        level, varied by +/- this percentage.
+#        Default: 25
+#
+HunterKiller.GearVariancePercent = 25
+
+#
+#    HunterKiller.HuntTimeoutMinutes
+#        A hunt that has not ended by player death, all hunters dying, logout
+#        or map change ends after this many minutes.
+#        Default: 15
+#
+HunterKiller.HuntTimeoutMinutes = 15
+
+#
+#    HunterKiller.AccountPoolSize
+#        Number of dedicated hunter accounts provisioned at startup. Each
+#        account holds up to ten disposable hunter characters.
+#        Default: 4
+#
+HunterKiller.AccountPoolSize = 4
+
+#
+#    HunterKiller.AccountPrefix
+#        Login-account prefix for the dedicated hunter accounts. Keep this
+#        distinct from the playerbots random-bot prefix.
+#        Default: hkbot
+#
+HunterKiller.AccountPrefix = hkbot
+
+#
+#    HunterKiller.AccountPassword
+#        Password used when the module creates a missing dedicated account.
+#        Default: hunterkiller
+#
+HunterKiller.AccountPassword = hunterkiller
+
+#
+#    HunterKiller.Debug
+#        Write module debug lines.
+#        Default: 0
+#
+HunterKiller.Debug = 0

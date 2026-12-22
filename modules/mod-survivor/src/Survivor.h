@@ -108,6 +108,11 @@ namespace Survivor
     // Map thread (PlayerScript::OnPlayerUpdate).
     void HandleBotUpdate(Player* player);
 
+    // Drops a bot from the deferred re-roll queue when another module has
+    // consumed the character (for example, a hunter bot that is logged out
+    // and deleted after its container is created). Thread-safe.
+    void ForgetPendingBotGear(uint32_t guidLow);
+
     // Revives a survivor queued by HandleDeath at the closest graveyard, in
     // place of the ghost the core would leave. No-op for any character with
     // nothing queued. Map thread (PlayerScript::OnPlayerUpdate).

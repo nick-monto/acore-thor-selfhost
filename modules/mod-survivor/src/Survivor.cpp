@@ -1122,6 +1122,12 @@ namespace Survivor
         QueueRevive(player->GetGUID().GetCounter());
     }
 
+    void ForgetPendingBotGear(uint32_t guidLow)
+    {
+        std::lock_guard<std::recursive_mutex> guard(CacheMutex());
+        PendingBotGear().erase(guidLow);
+    }
+
     void HandleBotUpdate(Player* player)
     {
         Config const& cfg = GetConfig();
