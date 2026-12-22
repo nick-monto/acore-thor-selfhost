@@ -1,22 +1,24 @@
--- mod-dungeon-maps: replace the item-keyed dungeon/boss tables with the
+-- mod-dungeon-maps: replace legacy dungeon/boss tables with the
 -- layout/slice/item model.
 --
--- The old `mod_dungeon_maps_dungeon` carried `item_entry` and `entrance_*`;
--- the new shape moves items into `mod_dungeon_maps_item` and start positions
--- into `mod_dungeon_maps_slice`.  These tables are seed-only (no player data),
--- so the old shape is dropped only when detected and the new seed files that
--- follow repopulate it.  A fresh database already has the new shape from
--- `dungeon_maps_10_schema.sql`; this migration is a no-op there.
+-- Older revisions used two different `mod_dungeon_maps_dungeon` shapes:
+-- the original entrance-keyed table and the later item-keyed table.  Both
+-- lack `lfg_dungeon_id`; the new shape moves items into
+-- `mod_dungeon_maps_item` and start positions into `mod_dungeon_maps_slice`.
+-- These tables are seed-only (no player data), so an old shape is dropped and
+-- the new seed files that follow repopulate it.  A fresh database already has
+-- the new shape from `dungeon_maps_10_schema.sql`; this migration is a no-op
+-- there.
 
 SET @old_dungeon_shape = (
     SELECT COUNT(*)
     FROM `information_schema`.`COLUMNS`
     WHERE `TABLE_SCHEMA` = DATABASE()
       AND `TABLE_NAME` = 'mod_dungeon_maps_dungeon'
-      AND `COLUMN_NAME` = 'item_entry'
+      AND `COLUMN_NAME` = 'lfg_dungeon_id'
 );
 SET @drop_old_dungeon = IF(
-    @old_dungeon_shape > 0,
+    @old_dungeon_shape = 0,
     'DROP TABLE IF EXISTS `mod_dungeon_maps_dungeon`',
     'SET @dungeon_maps_migration_noop = 1'
 );
