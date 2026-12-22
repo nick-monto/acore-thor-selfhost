@@ -24,6 +24,14 @@
 HunterKiller.Enable = 1
 
 #
+#    HunterKiller.MinTargetLevel
+#        Minimum target level for random hunts. The GM command still forces a
+#        hunt below this level. 0 disables the minimum.
+#        Default: 20
+#
+HunterKiller.MinTargetLevel = 20
+
+#
 #    HunterKiller.CheckIntervalSec
 #        How often each eligible player gets a random hunt roll.
 #        Default: 60

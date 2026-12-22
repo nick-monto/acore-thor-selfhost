@@ -341,6 +341,7 @@ $HunterKillerConfDefaults = @(
     'HunterKiller.ChancePercent=5'
     'HunterKiller.CooldownMinutes=30'
     'HunterKiller.MaxHunters=5'
+    'HunterKiller.MinTargetLevel=20'
     'HunterKiller.LevelOffset=3'
     'HunterKiller.GearVariancePercent=25'
     'HunterKiller.HuntTimeoutMinutes=15'
@@ -1408,6 +1409,7 @@ function Test-HunterKillerValueOk {
         }
         'HunterKiller.CooldownMinutes' { return ($n -ge 0 -and $n -le 1440) }
         'HunterKiller.MaxHunters' { return ($n -ge 1 -and $n -le 10) }
+        'HunterKiller.MinTargetLevel' { return ($n -ge 0 -and $n -le 80) }
         'HunterKiller.LevelOffset' { return ($n -ge 0 -and $n -le 5) }
         'HunterKiller.HuntTimeoutMinutes' { return ($n -ge 1 -and $n -le 120) }
         'HunterKiller.AccountPoolSize' { return ($n -ge 1 -and $n -le 16) }

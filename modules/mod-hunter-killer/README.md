@@ -4,7 +4,7 @@ Random open-world pseudo-PvP hunts. A real player is warned **"You are being hun
 
 ## How it runs
 
-- `WorldScript::OnUpdate` rolls each eligible real player every `HunterKiller.CheckIntervalSec`. Eligible means alive, out of combat, in the open world, not in a battleground/arena/dungeon, not in a Playerbots PvP-prohibited zone/area, and not already hunting or on cooldown.
+- `WorldScript::OnUpdate` rolls each eligible real player every `HunterKiller.CheckIntervalSec`. Eligible means alive, out of combat, at or above `HunterKiller.MinTargetLevel` (default 20), in the open world, not in a battleground/arena/dungeon, not in a Playerbots PvP-prohibited zone/area, and not already hunting or on cooldown.
 - A hunt creates one hunter per online group member on the same map/instance, including mercenary bots, capped by `HunterKiller.MaxHunters`.
 - Each hunter is a disposable character on a dedicated `hkbot` account pool. The module chooses an opposite-faction race and a valid class, saves the character, and logs it in through `RandomPlayerbotMgr::AddPlayerBot`.
 - On login, `PlayerbotFactory::Randomize` sets the hunter to `target level + 3` (capped at 80) and gears it around the target's average equipped item level ±25%. At hunter levels 60/70/80 the equipment pass instead draws from `mod_hunter_killer_raid_item`, generated from the pinned core's raid loot tables for all raid tiers available at that level.
@@ -24,6 +24,7 @@ The shipped file is `conf/mod-hunter-killer.conf.dist`; the live file is `etc/mo
 | `HunterKiller.ChancePercent` | 5 | chance per check; 0 leaves GM starts only |
 | `HunterKiller.CooldownMinutes` | 30 | per-player cooldown after a hunt ends |
 | `HunterKiller.MaxHunters` | 5 | cap on hunters in one hunt |
+| `HunterKiller.MinTargetLevel` | 20 | minimum target level for random hunts; 0 disables the minimum |
 | `HunterKiller.LevelOffset` | 3 | hunter level above target, capped at 80 |
 | `HunterKiller.GearVariancePercent` | 25 | non-raid average item-level variance |
 | `HunterKiller.HuntTimeoutMinutes` | 15 | maximum hunt duration |

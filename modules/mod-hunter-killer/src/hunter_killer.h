@@ -30,6 +30,7 @@ namespace HunterKiller
         uint32_t ChancePercent      = 5;
         uint32_t CooldownMinutes    = 30;
         uint32_t MaxHunters         = 5;
+        uint32_t MinTargetLevel     = 20;
         uint32_t LevelOffset        = 3;
         uint32_t GearVariancePercent = 25;
         uint32_t HuntTimeoutMinutes = 15;

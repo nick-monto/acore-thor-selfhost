@@ -906,6 +906,8 @@ namespace
     {
         if (!IsRealSessionPlayer(player) || !player->IsAlive() || player->IsInCombat() || player->IsBeingTeleported())
             return false;
+        if (player->GetLevel() < _config.MinTargetLevel)
+            return false;
         if (player->IsGameMaster() || player->InBattleground() || player->InArena())
             return false;
 
@@ -941,6 +943,7 @@ namespace HunterKiller
         _config.ChancePercent = std::clamp(sConfigMgr->GetOption<uint32>("HunterKiller.ChancePercent", 5), 0u, 100u);
         _config.CooldownMinutes = std::clamp(sConfigMgr->GetOption<uint32>("HunterKiller.CooldownMinutes", 30), 0u, 1440u);
         _config.MaxHunters = std::clamp(sConfigMgr->GetOption<uint32>("HunterKiller.MaxHunters", 5), 1u, 10u);
+        _config.MinTargetLevel = std::clamp(sConfigMgr->GetOption<uint32>("HunterKiller.MinTargetLevel", 20), 0u, 80u);
         _config.LevelOffset = std::clamp(sConfigMgr->GetOption<uint32>("HunterKiller.LevelOffset", 3), 0u, 5u);
         _config.GearVariancePercent = std::clamp(sConfigMgr->GetOption<uint32>("HunterKiller.GearVariancePercent", 25), 0u, 100u);
         _config.HuntTimeoutMinutes = std::clamp(sConfigMgr->GetOption<uint32>("HunterKiller.HuntTimeoutMinutes", 15), 1u, 120u);
@@ -1082,6 +1085,13 @@ namespace HunterKiller
             sPlayerbotAIConfig.IsPvpProhibited(player->GetZoneId(), player->GetAreaId()))
         {
             message = "the command player is not in an eligible open-world area";
+            return false;
+        }
+
+        if (!force && player->GetLevel() < _config.MinTargetLevel)
+        {
+            message = Acore::StringFormat("hunts require target level {} or higher",
+                                          _config.MinTargetLevel);
             return false;
         }
 

@@ -100,6 +100,7 @@ HUNTER_KILLER_CONF_DEFAULTS=(
     "HunterKiller.ChancePercent=5"
     "HunterKiller.CooldownMinutes=30"
     "HunterKiller.MaxHunters=5"
+    "HunterKiller.MinTargetLevel=20"
     "HunterKiller.LevelOffset=3"
     "HunterKiller.GearVariancePercent=25"
     "HunterKiller.HuntTimeoutMinutes=15"
@@ -359,6 +360,8 @@ hunter_killer_value_ok() {   # hunter_killer_value_ok KEY VALUE - true when VALU
             [ "$val" -ge 0 ] && [ "$val" -le 1440 ] ;;
         HunterKiller.MaxHunters)
             [ "$val" -ge 1 ] && [ "$val" -le 10 ] ;;
+        HunterKiller.MinTargetLevel)
+            [ "$val" -ge 0 ] && [ "$val" -le 80 ] ;;
         HunterKiller.LevelOffset)
             [ "$val" -ge 0 ] && [ "$val" -le 5 ] ;;
         HunterKiller.HuntTimeoutMinutes)
