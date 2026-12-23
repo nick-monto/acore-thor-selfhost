@@ -91,11 +91,11 @@ encounter mappings.
   automatically once a slot opens. A member who released or left the run is not
   eligible. Existing return items from earlier runs remain usable.
 - The cache contains gold, level-appropriate cloth, bandages and healing/mana
-  potions, level-appropriate gear rolls, and one completion dungeon map. Gold,
-  consumable counts and gear roll count scale with map quality and the number
-  of required bosses in the slice. Gear rolls are weighted toward items the
-  party's armor and weapon proficiencies can use, with primary armor types
-  weighted above off-type armor.
+  potions, exact-level gear rolls from `mod_dungeon_maps_chest_pool`, and one
+  completion dungeon map. Gold, consumable counts and gear roll count scale
+  with map quality and the number of required bosses in the slice. Gear rolls
+  are weighted toward items the party's armor and weapon proficiencies can use,
+  with primary armor types weighted above off-type armor.
 - Reward quality rolls (chest gear, map drops, and completion maps) move 20% of
   each tier's weight one tier higher. Gold and XP multipliers are unchanged.
 - The completion map is always at least Uncommon and is picked with these
@@ -155,7 +155,7 @@ instance.  The setting is restored only if the map use fails.
 | `data/sql/world/base/dungeon_maps_30_items.sql` | 593 custom item templates |
 | `data/sql/world/base/dungeon_maps_40_spell_scripts.sql` | binds spell 54318 to the map script |
 | `data/sql/world/base/dungeon_maps_50_objects.sql` | completion chest gameobject template |
-| `data/sql/world/base/dungeon_maps_60_loot_pool.sql` | generated level-bracket gear pools |
+| `data/sql/world/base/dungeon_maps_60_loot_pool.sql` | generated level-bracket creature pools and exact-level chest pools |
 
 The catalog is committed at `scripts/dungeon-maps/dungeon_maps_catalog.json`.
 Rebuild it on a host with the client DBC extraction and the pinned core:

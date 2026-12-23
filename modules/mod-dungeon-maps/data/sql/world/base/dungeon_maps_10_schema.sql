@@ -76,3 +76,11 @@ CREATE TABLE IF NOT EXISTS `mod_dungeon_maps_pool`
     `item_id` INT UNSIGNED NOT NULL,
     PRIMARY KEY (`bracket`, `quality`, `item_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `mod_dungeon_maps_chest_pool`
+(
+    `level` TINYINT UNSIGNED NOT NULL,
+    `quality` ENUM('common','uncommon','rare','epic') NOT NULL,
+    `item_id` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`level`, `quality`, `item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

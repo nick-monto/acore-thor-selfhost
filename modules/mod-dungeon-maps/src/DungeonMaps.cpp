@@ -3,9 +3,9 @@
  *
  * LFG-entry and slice definitions, role selection through the companion add-on,
  * fresh instance creation, completion-chest return beacons, party/role/quality-
- * aware creature scaling, level-appropriate loot replacement, encounter-based
- * required-boss tracking with satchel rewards, map drops and completion
- * rewards.
+ * aware creature scaling, bracket loot replacement, exact-level chest gear,
+ * encounter-based required-boss tracking with satchel rewards, map drops and
+ * completion rewards.
  */
 
 #include "dungeon_maps.h"
@@ -89,6 +89,7 @@ namespace
     std::map<std::pair<uint32, uint32>, DungeonRun> _runs;
     std::mutex _runsMutex;
     std::map<std::pair<uint8, uint8>, std::vector<uint32>> _lootPools;
+    std::map<std::pair<uint8, uint8>, std::vector<uint32>> _chestLootPools;
     std::set<Loot const*> _goldScaledLoot;
     std::mutex _lootGoldMutex;
     std::set<uint32> _pendingEjectGuids;
@@ -312,36 +313,52 @@ namespace DungeonMaps
     void LoadLootPools()
     {
         _lootPools.clear();
-
-        QueryResult result = WorldDatabase.Query(
-            "SELECT `bracket`, `quality`, `item_id` FROM `mod_dungeon_maps_pool` "
-            "ORDER BY `bracket`, `quality`, `item_id`");
-        if (!result)
-        {
-            LOG_WARN("module", "mod-dungeon-maps: mod_dungeon_maps_pool is empty; loot scaling disabled");
-            return;
-        }
+        _chestLootPools.clear();
 
         static std::map<std::string, uint8> const qualityIndex =
         {
             {"common", 0}, {"uncommon", 1}, {"rare", 2}, {"epic", 3}
         };
 
-        do
+        auto loadPools = [&qualityIndex](QueryResult const& result, uint8 maxKey,
+                                         std::map<std::pair<uint8, uint8>, std::vector<uint32>>& pools)
         {
-            Field* fields = result->Fetch();
-            uint8 const bracket = fields[0].Get<uint8>();
-            std::string const quality = fields[1].Get<std::string>();
-            uint32 const itemId = fields[2].Get<uint32>();
-            auto const qit = qualityIndex.find(quality);
-            if (bracket == 0 || bracket > 16 || qit == qualityIndex.end() || !itemId)
-                continue;
-            if (!sObjectMgr->GetItemTemplate(itemId))
-                continue;
-            _lootPools[{bracket, qit->second}].push_back(itemId);
-        } while (result->NextRow());
+            if (!result)
+                return;
 
-        LOG_INFO("module", "mod-dungeon-maps: loaded {} loot pool(s)", _lootPools.size());
+            do
+            {
+                Field* fields = result->Fetch();
+                uint8 const key = fields[0].Get<uint8>();
+                std::string const quality = fields[1].Get<std::string>();
+                uint32 const itemId = fields[2].Get<uint32>();
+                auto const qit = qualityIndex.find(quality);
+                if (key == 0 || key > maxKey || qit == qualityIndex.end() || !itemId)
+                    continue;
+                if (!sObjectMgr->GetItemTemplate(itemId))
+                    continue;
+                pools[{key, qit->second}].push_back(itemId);
+            } while (result->NextRow());
+        };
+
+        QueryResult bracketResult = WorldDatabase.Query(
+            "SELECT `bracket`, `quality`, `item_id` FROM `mod_dungeon_maps_pool` "
+            "ORDER BY `bracket`, `quality`, `item_id`");
+        if (!bracketResult)
+            LOG_WARN("module", "mod-dungeon-maps: mod_dungeon_maps_pool is empty; loot scaling disabled");
+        else
+            loadPools(bracketResult, 16, _lootPools);
+
+        QueryResult chestResult = WorldDatabase.Query(
+            "SELECT `level`, `quality`, `item_id` FROM `mod_dungeon_maps_chest_pool` "
+            "ORDER BY `level`, `quality`, `item_id`");
+        if (!chestResult)
+            LOG_WARN("module", "mod-dungeon-maps: mod_dungeon_maps_chest_pool is empty; chest gear uses bracket pools");
+        else
+            loadPools(chestResult, 80, _chestLootPools);
+
+        LOG_INFO("module", "mod-dungeon-maps: loaded {} bracket loot pool(s), {} chest level pool(s)",
+                 _lootPools.size(), _chestLootPools.size());
     }
 
     void EnsureSchema()
@@ -1868,21 +1885,31 @@ namespace
         return 1 + usable + primaryArmor * 2;
     }
 
-    uint32 PickChestGearItem(Player* lootOwner, Map* map, DungeonRun const& run, uint8 bracket, uint8 quality)
+    uint32 PickChestGearItem(Player* lootOwner, Map* map, DungeonRun const& run, uint8 level, uint8 quality)
     {
         std::vector<Player*> party = RunPartyPlayers(map, run);
         if (party.empty() && lootOwner)
             party.push_back(lootOwner);
 
+        uint8 const bracket = LevelBracket(level);
         auto pickFromQuality = [&](uint8 q) -> uint32
         {
-            auto const it = _lootPools.find({bracket, q});
-            if (it == _lootPools.end() || it->second.empty())
+            std::vector<uint32> const* pool = nullptr;
+            auto const chestIt = _chestLootPools.find({level, q});
+            if (chestIt != _chestLootPools.end() && !chestIt->second.empty())
+                pool = &chestIt->second;
+            else
+            {
+                auto const bracketIt = _lootPools.find({bracket, q});
+                if (bracketIt != _lootPools.end() && !bracketIt->second.empty())
+                    pool = &bracketIt->second;
+            }
+            if (!pool)
                 return 0;
 
             uint32 totalWeight = 0;
             std::vector<std::pair<uint32, uint32>> candidates;
-            for (uint32 itemId : it->second)
+            for (uint32 itemId : *pool)
             {
                 ItemTemplate const* proto = sObjectMgr->GetItemTemplate(itemId);
                 uint32 const weight = GearWeight(proto, party);
@@ -1993,7 +2020,7 @@ namespace
         for (uint32 i = 0; i < gearRolls; ++i)
         {
             uint8 const gearQuality = PickWeightedQuality(kChestGearWeights[quality], true);
-            if (uint32 const itemId = PickChestGearItem(lootOwner, map, run, bracket, gearQuality))
+            if (uint32 const itemId = PickChestGearItem(lootOwner, map, run, run.EffectiveLevel, gearQuality))
                 AddChestLootItem(go->loot, itemId, 1);
         }
 

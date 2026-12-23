@@ -92,7 +92,7 @@ DungeonMaps.MapDropBossChance = 10.0
 #
 #    DungeonMaps.CompletionRewardEnable
 #        Spawn the shared completion chest when a slice's required encounters
-#        are all defeated. The chest contains gold, level-appropriate gear,
+#        are all defeated. The chest contains gold, exact-level gear,
 #        consumables and one random unlocked dungeon map (at least Uncommon).
 #        Default: 1
 #
