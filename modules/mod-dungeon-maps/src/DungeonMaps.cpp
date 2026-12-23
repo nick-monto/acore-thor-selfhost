@@ -2,9 +2,9 @@
  * mod-dungeon-maps - implementation.
  *
  * LFG-entry and slice definitions, role selection through the companion add-on,
- * fresh instance creation, per-player return items, party/role/quality-aware
- * creature scaling, level-appropriate loot replacement, encounter-based
- * required-boss tracking with satchel rewards, map drops and completion map
+ * fresh instance creation, completion-chest return beacons, party/role/quality-
+ * aware creature scaling, level-appropriate loot replacement, encounter-based
+ * required-boss tracking with satchel rewards, map drops and completion
  * rewards.
  */
 
@@ -54,6 +54,12 @@
 
 namespace
 {
+    struct RunMemberInfo
+    {
+        uint8 Role = 0;
+        uint8 Level = 1;
+    };
+
     struct DungeonRun
     {
         std::string Key;
@@ -69,6 +75,7 @@ namespace
         uint8 Healers = 0;
         uint8 Damages = 0;
         std::set<uint32> PartyGuids;
+        std::map<uint32, RunMemberInfo> Members;
         std::set<uint32> RequiredEncounters;
         std::set<uint32> DefeatedEncounters;
         bool Completed = false;
@@ -84,6 +91,9 @@ namespace
     std::map<std::pair<uint8, uint8>, std::vector<uint32>> _lootPools;
     std::set<Loot const*> _goldScaledLoot;
     std::mutex _lootGoldMutex;
+    std::set<uint32> _pendingEjectGuids;
+    std::set<uint32> _pendingBeaconGuids;
+    std::mutex _pendingMutex;
 
     float QualityScalingMultiplier(uint8 quality)
     {
@@ -351,6 +361,24 @@ namespace DungeonMaps
             "`created_ts` INT UNSIGNED NOT NULL,"
             "PRIMARY KEY (`item_guid`)"
             ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+        CharacterDatabase.DirectExecute(
+            "CREATE TABLE IF NOT EXISTS `character_dungeon_map_member` ("
+            "`owner_guid` INT UNSIGNED NOT NULL,"
+            "`issued_map` INT UNSIGNED NOT NULL,"
+            "`issued_instance` INT UNSIGNED NOT NULL,"
+            "`return_map` INT UNSIGNED NOT NULL,"
+            "`return_instance` INT UNSIGNED NOT NULL DEFAULT 0,"
+            "`return_x` FLOAT NOT NULL,"
+            "`return_y` FLOAT NOT NULL,"
+            "`return_z` FLOAT NOT NULL,"
+            "`return_o` FLOAT NOT NULL DEFAULT 0,"
+            "`pending_eject` TINYINT UNSIGNED NOT NULL DEFAULT 0,"
+            "`pending_beacon` TINYINT UNSIGNED NOT NULL DEFAULT 0,"
+            "`beacon_granted` TINYINT UNSIGNED NOT NULL DEFAULT 0,"
+            "`created_ts` INT UNSIGNED NOT NULL,"
+            "PRIMARY KEY (`owner_guid`)"
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     }
 
     Dungeon const* FindDungeon(std::string const& key)
@@ -397,6 +425,23 @@ namespace
         uint32 CreatedTs = 0;
     };
 
+    struct MemberRecord
+    {
+        uint32 OwnerGuid = 0;
+        uint32 IssuedMap = 0;
+        uint32 IssuedInstance = 0;
+        uint32 ReturnMap = 0;
+        uint32 ReturnInstance = 0;
+        float ReturnX = 0.0f;
+        float ReturnY = 0.0f;
+        float ReturnZ = 0.0f;
+        float ReturnO = 0.0f;
+        bool PendingEject = false;
+        bool PendingBeacon = false;
+        bool BeaconGranted = false;
+        uint32 CreatedTs = 0;
+    };
+
     struct PartyMemberPlan
     {
         Player* Member = nullptr;
@@ -407,7 +452,6 @@ namespace
         float ReturnY = 0.0f;
         float ReturnZ = 0.0f;
         float ReturnO = 0.0f;
-        ItemPosCountVec Dest;
     };
 
     struct BindTarget
@@ -512,17 +556,6 @@ namespace
         }
     };
 
-    void DestroyReturnItems(std::vector<std::pair<Player*, Item*>> const& created)
-    {
-        for (auto const& entry : created)
-        {
-            if (!entry.first || !entry.second)
-                continue;
-            uint32 count = 1;
-            entry.first->DestroyItemCount(entry.second, count, true);
-        }
-    }
-
     bool LoadReturnRecord(uint32 itemGuid, uint32 ownerGuid, ReturnRecord& record)
     {
         QueryResult result = CharacterDatabase.Query(
@@ -556,26 +589,102 @@ namespace
             itemGuid, ownerGuid);
     }
 
-    void RegisterRun(DungeonMaps::Item const& item, DungeonMaps::Dungeon const& dungeon,
-                     DungeonMaps::Slice const& slice, uint32 instanceId,
-                     std::vector<PartyMemberPlan> const& plans, ObjectGuid ownerGuid)
+    void InsertReturnRecord(uint32 itemGuid, uint32 ownerGuid,
+                            uint32 returnMap, uint32 returnInstance,
+                            float x, float y, float z, float o,
+                            uint32 issuedMap, uint32 issuedInstance, uint32 createdTs)
     {
-        DungeonRun run;
-        run.Key = dungeon.Key;
-        run.SliceKey = slice.Key;
-        run.ItemEntry = item.ItemEntry;
-        run.Quality = item.Quality;
-        run.MapId = dungeon.MapId;
-        run.InstanceId = instanceId;
-        run.OwnerGuid = ownerGuid;
-        run.PartySize = static_cast<uint8>(plans.size());
+        CharacterDatabase.DirectExecute(
+            "INSERT INTO `character_dungeon_map_return` "
+            "(`item_guid`, `owner_guid`, `return_map`, `return_instance`, `return_x`, `return_y`, "
+            "`return_z`, `return_o`, `issued_map`, `issued_instance`, `created_ts`) "
+            "VALUES ({},{},{},{},{},{},{},{},{},{},{})",
+            itemGuid, ownerGuid, returnMap, returnInstance, x, y, z, o,
+            issuedMap, issuedInstance, createdTs);
+    }
 
+    bool LoadMemberRecord(uint32 ownerGuid, MemberRecord& record)
+    {
+        QueryResult result = CharacterDatabase.Query(
+            "SELECT `issued_map`, `issued_instance`, `return_map`, `return_instance`, "
+            "`return_x`, `return_y`, `return_z`, `return_o`, `pending_eject`, "
+            "`pending_beacon`, `beacon_granted`, `created_ts` "
+            "FROM `character_dungeon_map_member` WHERE `owner_guid` = {} LIMIT 1",
+            ownerGuid);
+        if (!result)
+            return false;
+
+        Field* fields = result->Fetch();
+        record.OwnerGuid = ownerGuid;
+        record.IssuedMap = fields[0].Get<uint32>();
+        record.IssuedInstance = fields[1].Get<uint32>();
+        record.ReturnMap = fields[2].Get<uint32>();
+        record.ReturnInstance = fields[3].Get<uint32>();
+        record.ReturnX = fields[4].Get<float>();
+        record.ReturnY = fields[5].Get<float>();
+        record.ReturnZ = fields[6].Get<float>();
+        record.ReturnO = fields[7].Get<float>();
+        record.PendingEject = fields[8].Get<uint8>() != 0;
+        record.PendingBeacon = fields[9].Get<uint8>() != 0;
+        record.BeaconGranted = fields[10].Get<uint8>() != 0;
+        record.CreatedTs = fields[11].Get<uint32>();
+        return true;
+    }
+
+    void SaveMemberRecord(uint32 ownerGuid, uint32 issuedMap, uint32 issuedInstance,
+                          uint32 returnMap, uint32 returnInstance,
+                          float x, float y, float z, float o, uint32 createdTs)
+    {
+        CharacterDatabase.DirectExecute(
+            "REPLACE INTO `character_dungeon_map_member` "
+            "(`owner_guid`, `issued_map`, `issued_instance`, `return_map`, `return_instance`, "
+            "`return_x`, `return_y`, `return_z`, `return_o`, `pending_eject`, `pending_beacon`, "
+            "`beacon_granted`, `created_ts`) "
+            "VALUES ({},{},{},{},{},{},{},{},{},0,0,0,{})",
+            ownerGuid, issuedMap, issuedInstance, returnMap, returnInstance,
+            x, y, z, o, createdTs);
+
+        std::lock_guard<std::mutex> lock(_pendingMutex);
+        _pendingEjectGuids.erase(ownerGuid);
+        _pendingBeaconGuids.erase(ownerGuid);
+    }
+
+    void DeleteMemberRecord(uint32 ownerGuid)
+    {
+        CharacterDatabase.DirectExecute(
+            "DELETE FROM `character_dungeon_map_member` WHERE `owner_guid` = {}", ownerGuid);
+
+        std::lock_guard<std::mutex> lock(_pendingMutex);
+        _pendingEjectGuids.erase(ownerGuid);
+        _pendingBeaconGuids.erase(ownerGuid);
+    }
+
+    void SetMemberPendingEject(uint32 ownerGuid)
+    {
+        CharacterDatabase.DirectExecute(
+            "UPDATE `character_dungeon_map_member` SET `pending_eject` = 1 WHERE `owner_guid` = {}",
+            ownerGuid);
+    }
+
+    void SetMemberBeaconState(uint32 ownerGuid, bool pending, bool granted)
+    {
+        CharacterDatabase.DirectExecute(
+            "UPDATE `character_dungeon_map_member` SET `pending_beacon` = {}, `beacon_granted` = {} "
+            "WHERE `owner_guid` = {}",
+            uint32(pending ? 1 : 0), uint32(granted ? 1 : 0), ownerGuid);
+    }
+
+    void RecalculateRunParty(DungeonRun& run)
+    {
+        run.PartySize = static_cast<uint8>(run.Members.size());
+        run.Tanks = 0;
+        run.Healers = 0;
+        run.Damages = 0;
         uint32 levelSum = 0;
-        for (PartyMemberPlan const& plan : plans)
+        for (auto const& entry : run.Members)
         {
-            levelSum += plan.Member->GetLevel();
-            run.PartyGuids.insert(plan.Member->GetGUID().GetCounter());
-            switch (plan.Role)
+            levelSum += entry.second.Level;
+            switch (entry.second.Role)
             {
                 case lfg::PLAYER_ROLE_TANK:
                     ++run.Tanks;
@@ -591,8 +700,31 @@ namespace
             }
         }
 
-        if (!plans.empty())
-            run.EffectiveLevel = static_cast<uint8>(std::clamp<uint32>(levelSum / plans.size(), 1, 80));
+        if (run.PartySize)
+            run.EffectiveLevel = static_cast<uint8>(
+                std::clamp<uint32>(levelSum / run.PartySize, 1, 80));
+    }
+
+    void RegisterRun(DungeonMaps::Item const& item, DungeonMaps::Dungeon const& dungeon,
+                     DungeonMaps::Slice const& slice, uint32 instanceId,
+                     std::vector<PartyMemberPlan> const& plans, ObjectGuid ownerGuid)
+    {
+        DungeonRun run;
+        run.Key = dungeon.Key;
+        run.SliceKey = slice.Key;
+        run.ItemEntry = item.ItemEntry;
+        run.Quality = item.Quality;
+        run.MapId = dungeon.MapId;
+        run.InstanceId = instanceId;
+        run.OwnerGuid = ownerGuid;
+
+        for (PartyMemberPlan const& plan : plans)
+        {
+            uint32 const guid = plan.Member->GetGUID().GetCounter();
+            run.PartyGuids.insert(guid);
+            run.Members[guid] = RunMemberInfo{plan.Role, plan.Member->GetLevel()};
+        }
+        RecalculateRunParty(run);
         for (DungeonMaps::SliceBoss const& boss : slice.Bosses)
         {
             uint32 const encounterId = dungeon.Difficulty && boss.HeroicEncounterId
@@ -632,6 +764,25 @@ namespace
             return false;
         run = it->second;
         return true;
+    }
+
+    void RemoveRunMemberByGuid(uint32 ownerGuid, uint32 mapId, uint32 instanceId)
+    {
+        bool empty = false;
+        {
+            std::lock_guard<std::mutex> lock(_runsMutex);
+            auto it = _runs.find({mapId, instanceId});
+            if (it == _runs.end())
+                return;
+
+            it->second.PartyGuids.erase(ownerGuid);
+            it->second.Members.erase(ownerGuid);
+            RecalculateRunParty(it->second);
+            empty = it->second.Members.empty();
+        }
+
+        if (empty)
+            UnregisterRun(mapId, instanceId);
     }
 
     uint8 LevelBracket(uint8 level)
@@ -797,17 +948,6 @@ namespace
             plan.ReturnY = member->GetPositionY();
             plan.ReturnZ = member->GetPositionZ();
             plan.ReturnO = member->GetOrientation();
-
-            InventoryResult result = member->CanStoreNewItem(
-                NULL_BAG, NULL_SLOT, plan.Dest, config.ReturnItemEntry, 1);
-            if (result != EQUIP_ERR_OK)
-            {
-                reason = multiMember
-                    ? "Every party member needs a free inventory slot for a return item."
-                    : "You need a free inventory slot for the return item.";
-                return false;
-            }
-
             plans.push_back(std::move(plan));
         }
 
@@ -1370,37 +1510,13 @@ namespace
             }
         }
 
-        std::vector<std::pair<Player*, Item*>> created;
         uint32 const createdTs = NowEpoch();
-
         for (PartyMemberPlan const& plan : plans)
         {
-            Item* returnItem = plan.Member->StoreNewItem(
-                plan.Dest, DungeonMaps::GetConfig().ReturnItemEntry, true);
-            if (!returnItem)
-            {
-                DestroyReturnItems(created);
-                UnregisterRun(dungeon->MapId, instanceId);
-                RollbackBindings(bound, dungeon->MapId, save, difficulty);
-                Notify(user, "Could not create a return item for every party member; the map was not used.");
-                return false;
-            }
-
-            created.emplace_back(plan.Member, returnItem);
-            // Raw SQL through DirectExecute: character item statements are
-            // async-only and cannot ride a synchronous DirectCommitTransaction.
-            CharacterDatabase.DirectExecute(
-                "INSERT INTO `character_dungeon_map_return` "
-                "(`item_guid`, `owner_guid`, `return_map`, `return_instance`, `return_x`, `return_y`, "
-                "`return_z`, `return_o`, `issued_map`, `issued_instance`, `created_ts`) "
-                "VALUES ({},{},{},{},{},{},{},{},{},{},{})",
-                returnItem->GetGUID().GetCounter(), plan.Member->GetGUID().GetCounter(),
-                plan.ReturnMap, plan.ReturnInstance, plan.ReturnX, plan.ReturnY, plan.ReturnZ,
-                plan.ReturnO, dungeon->MapId, instanceId, createdTs);
+            SaveMemberRecord(plan.Member->GetGUID().GetCounter(), dungeon->MapId, instanceId,
+                             plan.ReturnMap, plan.ReturnInstance, plan.ReturnX, plan.ReturnY,
+                             plan.ReturnZ, plan.ReturnO, createdTs);
         }
-
-        for (auto const& entry : created)
-            entry.first->SendNewItem(entry.second, 1, true, false);
 
         // Destroy the map before the far teleport so the client receives the
         // inventory update while the caster is still in world.
@@ -1414,6 +1530,7 @@ namespace
         }
 
         size_t teleported = 0;
+        std::vector<Player*> failed;
         for (PartyMemberPlan const& plan : plans)
         {
             uint32 const teleportOptions = plan.Member == user ? TELE_TO_SPELL : 0;
@@ -1429,11 +1546,18 @@ namespace
                       "mod-dungeon-maps: could not teleport {} to fresh instance {} of map {}",
                       plan.Member->GetName(), instanceId, dungeon->MapId);
             Notify(plan.Member, "Could not teleport you into " + slice->Name + ".");
+            failed.push_back(plan.Member);
+        }
+
+        for (Player* member : failed)
+        {
+            uint32 const guid = member->GetGUID().GetCounter();
+            DeleteMemberRecord(guid);
+            RemoveRunMemberByGuid(guid, dungeon->MapId, instanceId);
         }
 
         if (teleported == 0)
         {
-            DestroyReturnItems(created);
             UnregisterRun(dungeon->MapId, instanceId);
             RollbackBindings(bound, dungeon->MapId, save, difficulty);
             if (!user->AddItem(mapEntryId, 1))
@@ -1452,7 +1576,7 @@ namespace
         {
             LOG_DEBUG("module",
                       "mod-dungeon-maps: map {} used by {} for party of {} in fresh instance {} of map {}",
-                      mapEntryId, user->GetName(), created.size(), instanceId, dungeon->MapId);
+                      mapEntryId, user->GetName(), plans.size(), instanceId, dungeon->MapId);
         }
 
         // The worldport acknowledgement resolves the destination instance from
@@ -1496,14 +1620,10 @@ namespace
 
             if (replacement)
             {
-                CharacterDatabase.DirectExecute(
-                    "INSERT INTO `character_dungeon_map_return` "
-                    "(`item_guid`, `owner_guid`, `return_map`, `return_instance`, `return_x`, `return_y`, "
-                    "`return_z`, `return_o`, `issued_map`, `issued_instance`, `created_ts`) "
-                    "VALUES ({},{},{},{},{},{},{},{},{},{},{})",
-                    replacement->GetGUID().GetCounter(), ownerGuid,
-                    record.ReturnMap, record.ReturnInstance, record.ReturnX, record.ReturnY, record.ReturnZ,
-                    record.ReturnO, record.IssuedMap, record.IssuedInstance, record.CreatedTs);
+                InsertReturnRecord(replacement->GetGUID().GetCounter(), ownerGuid,
+                                   record.ReturnMap, record.ReturnInstance, record.ReturnX,
+                                   record.ReturnY, record.ReturnZ, record.ReturnO,
+                                   record.IssuedMap, record.IssuedInstance, record.CreatedTs);
                 player->SendNewItem(replacement, 1, true, false);
             }
             else
@@ -1546,13 +1666,40 @@ namespace
         }
     }
 
-    uint8 PickWeightedQuality(uint8 const weights[4])
+    uint8 PickWeightedQuality(uint8 const weights[4], bool shiftUp = false)
     {
-        uint32 const roll = urand(0, 99);
+        // The shift moves 20% of each tier's weight one tier higher while
+        // keeping the total weight unchanged. It is applied to reward quality
+        // rolls (chest gear, map drops, completion maps), not to gold or XP.
+        uint32 adjusted[4] =
+        {
+            weights[0], weights[1], weights[2], weights[3]
+        };
+        if (shiftUp)
+        {
+            uint32 const moved[3] =
+            {
+                adjusted[0] * 20 / 100,
+                adjusted[1] * 20 / 100,
+                adjusted[2] * 20 / 100
+            };
+            adjusted[0] -= moved[0];
+            adjusted[1] = adjusted[1] - moved[1] + moved[0];
+            adjusted[2] = adjusted[2] - moved[2] + moved[1];
+            adjusted[3] += moved[2];
+        }
+
         uint32 total = 0;
         for (uint8 quality = 0; quality < 4; ++quality)
+            total += adjusted[quality];
+        if (total == 0)
+            return 3;
+
+        uint32 const roll = urand(0, total - 1);
+        total = 0;
+        for (uint8 quality = 0; quality < 4; ++quality)
         {
-            total += weights[quality];
+            total += adjusted[quality];
             if (roll < total)
                 return quality;
         }
@@ -1845,7 +1992,7 @@ namespace
         uint32 const gearRolls = 1 + std::min<uint32>(2, (bossCount - 1) / 2) + (quality >= 3 ? 1 : 0);
         for (uint32 i = 0; i < gearRolls; ++i)
         {
-            uint8 const gearQuality = PickWeightedQuality(kChestGearWeights[quality]);
+            uint8 const gearQuality = PickWeightedQuality(kChestGearWeights[quality], true);
             if (uint32 const itemId = PickChestGearItem(lootOwner, map, run, bracket, gearQuality))
                 AddChestLootItem(go->loot, itemId, 1);
         }
@@ -1856,6 +2003,305 @@ namespace
         go->loot.unlootedCount = static_cast<uint8>(
             std::min<size_t>(go->loot.items.size(), static_cast<size_t>(255)));
         return go;
+    }
+
+    bool HasPendingEjectCached(uint32 ownerGuid)
+    {
+        std::lock_guard<std::mutex> lock(_pendingMutex);
+        return _pendingEjectGuids.count(ownerGuid) != 0;
+    }
+
+    bool HasPendingBeaconCached(uint32 ownerGuid)
+    {
+        std::lock_guard<std::mutex> lock(_pendingMutex);
+        return _pendingBeaconGuids.count(ownerGuid) != 0;
+    }
+
+    void AddPendingEjectCache(uint32 ownerGuid)
+    {
+        std::lock_guard<std::mutex> lock(_pendingMutex);
+        _pendingEjectGuids.insert(ownerGuid);
+    }
+
+    void ClearPendingEjectCache(uint32 ownerGuid)
+    {
+        std::lock_guard<std::mutex> lock(_pendingMutex);
+        _pendingEjectGuids.erase(ownerGuid);
+    }
+
+    void AddPendingBeaconCache(uint32 ownerGuid)
+    {
+        std::lock_guard<std::mutex> lock(_pendingMutex);
+        _pendingBeaconGuids.insert(ownerGuid);
+    }
+
+    void ClearPendingBeaconCache(uint32 ownerGuid)
+    {
+        std::lock_guard<std::mutex> lock(_pendingMutex);
+        _pendingBeaconGuids.erase(ownerGuid);
+    }
+
+    bool HasPendingEject(Player* player)
+    {
+        if (!player)
+            return false;
+
+        uint32 const ownerGuid = player->GetGUID().GetCounter();
+        if (HasPendingEjectCached(ownerGuid))
+            return true;
+
+        MemberRecord record;
+        if (LoadMemberRecord(ownerGuid, record) && record.PendingEject)
+        {
+            AddPendingEjectCache(ownerGuid);
+            return true;
+        }
+        return false;
+    }
+
+    void RefreshMemberState(Player* player)
+    {
+        if (!player)
+            return;
+
+        uint32 const ownerGuid = player->GetGUID().GetCounter();
+        MemberRecord record;
+        bool const hasRecord = LoadMemberRecord(ownerGuid, record);
+        std::lock_guard<std::mutex> lock(_pendingMutex);
+        if (hasRecord && record.PendingEject)
+            _pendingEjectGuids.insert(ownerGuid);
+        else
+            _pendingEjectGuids.erase(ownerGuid);
+        if (hasRecord && record.PendingBeacon)
+            _pendingBeaconGuids.insert(ownerGuid);
+        else
+            _pendingBeaconGuids.erase(ownerGuid);
+    }
+
+    void RemoveReturnBeaconsForInstance(Player* player, uint32 issuedMap, uint32 issuedInstance)
+    {
+        if (!player || !issuedInstance)
+            return;
+
+        QueryResult result = CharacterDatabase.Query(
+            "SELECT `item_guid` FROM `character_dungeon_map_return` "
+            "WHERE `owner_guid` = {} AND `issued_map` = {} AND `issued_instance` = {}",
+            player->GetGUID().GetCounter(), issuedMap, issuedInstance);
+        if (!result)
+            return;
+
+        std::vector<uint32> itemGuids;
+        do
+        {
+            itemGuids.push_back(result->Fetch()[0].Get<uint32>());
+        } while (result->NextRow());
+
+        for (uint32 itemGuid : itemGuids)
+        {
+            if (Item* item = player->GetItemByGuid(ObjectGuid::Create<HighGuid::Item>(itemGuid)))
+                player->DestroyItem(item->GetBagSlot(), item->GetSlot(), true);
+            else
+                CharacterDatabase.DirectExecute(
+                    "DELETE FROM `character_dungeon_map_return` WHERE `item_guid` = {} AND `owner_guid` = {}",
+                    itemGuid, player->GetGUID().GetCounter());
+        }
+    }
+
+    bool TryGrantReturnBeacon(Player* player, MemberRecord const& record)
+    {
+        if (!player || !player->IsInWorld() || !_config.ReturnItemEntry ||
+            !sObjectMgr->GetItemTemplate(_config.ReturnItemEntry))
+            return false;
+
+        ItemPosCountVec dest;
+        if (player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, _config.ReturnItemEntry, 1) != EQUIP_ERR_OK)
+            return false;
+
+        Item* item = player->StoreNewItem(dest, _config.ReturnItemEntry, true);
+        if (!item)
+            return false;
+
+        InsertReturnRecord(item->GetGUID().GetCounter(), player->GetGUID().GetCounter(),
+                           record.ReturnMap, record.ReturnInstance, record.ReturnX, record.ReturnY,
+                           record.ReturnZ, record.ReturnO, record.IssuedMap, record.IssuedInstance,
+                           record.CreatedTs ? record.CreatedTs : NowEpoch());
+        player->SendNewItem(item, 1, true, false);
+        Notify(player, "You receive a dungeon return beacon.");
+        return true;
+    }
+
+    bool TryDeliverPendingBeacon(Player* player)
+    {
+        if (!player || !player->IsInWorld() || !_config.ReturnItemEntry)
+            return false;
+
+        ItemPosCountVec dest;
+        if (player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, _config.ReturnItemEntry, 1) != EQUIP_ERR_OK)
+            return false;
+
+        uint32 const ownerGuid = player->GetGUID().GetCounter();
+        MemberRecord record;
+        if (!LoadMemberRecord(ownerGuid, record) || !record.PendingBeacon || record.BeaconGranted)
+        {
+            ClearPendingBeaconCache(ownerGuid);
+            return false;
+        }
+
+        Map* map = player->FindMap();
+        if (!map || !map->IsDungeon() ||
+            map->GetId() != record.IssuedMap ||
+            map->GetInstanceId() != record.IssuedInstance)
+            return false;
+
+        if (!TryGrantReturnBeacon(player, record))
+            return false;
+
+        SetMemberBeaconState(ownerGuid, false, true);
+        ClearPendingBeaconCache(ownerGuid);
+        return true;
+    }
+
+    void DistributeRunBeacons(Map* map, DungeonRun const& run)
+    {
+        if (!_config.Enable || !map || !map->IsDungeon() || !run.Completed)
+            return;
+
+        for (Player* member : RunPartyPlayers(map, run))
+        {
+            uint32 const ownerGuid = member->GetGUID().GetCounter();
+            MemberRecord record;
+            if (!LoadMemberRecord(ownerGuid, record) ||
+                record.IssuedMap != run.MapId ||
+                record.IssuedInstance != run.InstanceId ||
+                record.PendingEject || record.BeaconGranted)
+                continue;
+
+            if (TryGrantReturnBeacon(member, record))
+            {
+                SetMemberBeaconState(ownerGuid, false, true);
+                ClearPendingBeaconCache(ownerGuid);
+            }
+            else
+            {
+                if (!record.PendingBeacon)
+                    Notify(member, "Free a bag slot; your dungeon return beacon will be delivered automatically.");
+                SetMemberBeaconState(ownerGuid, true, false);
+                AddPendingBeaconCache(ownerGuid);
+            }
+        }
+    }
+
+    void DistributeChestBeacons(GameObject* chest)
+    {
+        if (!_config.Enable || !chest)
+            return;
+
+        Map* map = chest->GetMap();
+        if (!map || !map->IsDungeon())
+            return;
+
+        DungeonRun run;
+        if (!GetRun(map->GetId(), map->GetInstanceId(), run))
+            return;
+        DistributeRunBeacons(map, run);
+    }
+
+    void CleanupMemberIfOutside(Player* player)
+    {
+        if (!player || !player->IsInWorld())
+            return;
+
+        uint32 const ownerGuid = player->GetGUID().GetCounter();
+        MemberRecord record;
+        if (!LoadMemberRecord(ownerGuid, record))
+        {
+            ClearPendingBeaconCache(ownerGuid);
+            return;
+        }
+
+        if (record.PendingEject)
+            return;
+
+        Map* map = player->FindMap();
+        if (map && map->IsDungeon() &&
+            map->GetId() == record.IssuedMap &&
+            map->GetInstanceId() == record.IssuedInstance)
+            return;
+
+        RemoveRunMemberByGuid(ownerGuid, record.IssuedMap, record.IssuedInstance);
+        DeleteMemberRecord(ownerGuid);
+        RemoveReturnBeaconsForInstance(player, record.IssuedMap, record.IssuedInstance);
+    }
+
+    bool ApplyPendingEject(Player* player)
+    {
+        if (!_config.Enable || !player || !player->IsInWorld())
+            return false;
+
+        uint32 const ownerGuid = player->GetGUID().GetCounter();
+        MemberRecord record;
+        if (!LoadMemberRecord(ownerGuid, record) || !record.PendingEject)
+        {
+            ClearPendingEjectCache(ownerGuid);
+            return false;
+        }
+
+        if (player->IsBeingTeleported() || player->IsInFlight())
+            return false;
+
+        if (player->isDead())
+        {
+            player->ResurrectPlayer(1.0f, false);
+            if (player->isDead())
+            {
+                LOG_ERROR("module",
+                          "mod-dungeon-maps: could not resurrect {} for dungeon ejection",
+                          player->GetName());
+                DeleteMemberRecord(ownerGuid);
+                player->RepopAtGraveyard();
+                return false;
+            }
+            player->SpawnCorpseBones();
+        }
+
+        RemoveReturnBeaconsForInstance(player, record.IssuedMap, record.IssuedInstance);
+        bool const teleported = player->TeleportTo(
+            record.ReturnMap, record.ReturnX, record.ReturnY, record.ReturnZ, record.ReturnO);
+        if (!teleported)
+            LOG_ERROR("module",
+                      "mod-dungeon-maps: could not return {} to entry map {} after release",
+                      player->GetName(), record.ReturnMap);
+
+        RemoveRunMemberByGuid(ownerGuid, record.IssuedMap, record.IssuedInstance);
+        DeleteMemberRecord(ownerGuid);
+        if (!teleported)
+            player->RepopAtGraveyard();
+        Notify(player, teleported ? "You have been returned to your dungeon entry location."
+                                  : "Could not return you to your dungeon entry location.");
+        return teleported;
+    }
+
+    void QueueReleaseEjection(Player* player)
+    {
+        if (!_config.Enable || !player || !player->isDead())
+            return;
+
+        uint32 const ownerGuid = player->GetGUID().GetCounter();
+        MemberRecord record;
+        if (!LoadMemberRecord(ownerGuid, record) || record.PendingEject)
+            return;
+
+        Map* map = player->FindMap();
+        if (!map || map->GetId() != record.IssuedMap ||
+            map->GetInstanceId() != record.IssuedInstance)
+            return;
+
+        SetMemberPendingEject(ownerGuid);
+        AddPendingEjectCache(ownerGuid);
+        RemoveRunMemberByGuid(ownerGuid, record.IssuedMap, record.IssuedInstance);
+        LOG_INFO("module",
+                 "mod-dungeon-maps: {} released inside map {} instance {}; queued return to map {}",
+                 player->GetName(), record.IssuedMap, record.IssuedInstance, record.ReturnMap);
     }
 
     void ResetLootGoldState(Loot const* loot)
@@ -1941,6 +2387,26 @@ namespace
         void OnPlayerMapChanged(Player* player) override
         {
             DungeonMaps::OnPlayerMapChanged(player);
+        }
+
+        void OnPlayerReleasedGhost(Player* player) override
+        {
+            DungeonMaps::OnPlayerReleasedGhost(player);
+        }
+
+        void OnPlayerUpdate(Player* player, uint32 /*p_time*/) override
+        {
+            DungeonMaps::OnPlayerUpdate(player);
+        }
+
+        void OnPlayerLogin(Player* player) override
+        {
+            DungeonMaps::OnPlayerLogin(player);
+        }
+
+        [[nodiscard]] bool OnPlayerCanRepopAtGraveyard(Player* player) override
+        {
+            return DungeonMaps::OnPlayerCanRepopAtGraveyard(player);
         }
     };
 
@@ -2139,10 +2605,17 @@ namespace DungeonMaps
                it->second.PartyGuids.count(player->GetGUID().GetCounter()) != 0;
     }
 
+    bool ShouldSuspendDeathRules(Player* player)
+    {
+        return IsPlayerInActiveRun(player) || HasPendingEject(player);
+    }
+
     void OnPlayerMapChanged(Player* player)
     {
         if (!player)
             return;
+
+        CleanupMemberIfOutside(player);
 
         Map* map = player->FindMap();
         if (!map || !map->IsDungeon())
@@ -2160,6 +2633,51 @@ namespace DungeonMaps
         }
 
         SendTracker(player, map, run);
+    }
+
+    void OnPlayerReleasedGhost(Player* player)
+    {
+        QueueReleaseEjection(player);
+    }
+
+    void OnPlayerUpdate(Player* player)
+    {
+        if (!_config.Enable || !player || !player->IsInWorld())
+            return;
+
+        uint32 const ownerGuid = player->GetGUID().GetCounter();
+        if (HasPendingEjectCached(ownerGuid))
+        {
+            ApplyPendingEject(player);
+            return;
+        }
+
+        if (HasPendingBeaconCached(ownerGuid))
+            TryDeliverPendingBeacon(player);
+    }
+
+    void OnPlayerLogin(Player* player)
+    {
+        if (!_config.Enable || !player)
+            return;
+
+        uint32 const ownerGuid = player->GetGUID().GetCounter();
+        RefreshMemberState(player);
+
+        if (HasPendingEjectCached(ownerGuid))
+        {
+            ApplyPendingEject(player);
+            return;
+        }
+
+        CleanupMemberIfOutside(player);
+        if (HasPendingBeaconCached(ownerGuid))
+            TryDeliverPendingBeacon(player);
+    }
+
+    bool OnPlayerCanRepopAtGraveyard(Player* player)
+    {
+        return !HasPendingEject(player);
     }
 
     void OnCreatureCalculateStatScale(Creature* creature, CreatureStatScale& scale)
@@ -2352,7 +2870,7 @@ namespace DungeonMaps
                 static constexpr uint8 eliteWeights[4] = {60, 25, 12, 3};
                 static constexpr uint8 bossWeights[4] = {40, 30, 20, 10};
                 uint8 const* weights = boss ? bossWeights : (elite ? eliteWeights : normalWeights);
-                uint8 const quality = PickWeightedQuality(weights);
+                uint8 const quality = PickWeightedQuality(weights, true);
                 if (uint32 const itemEntry = PickRandomMapItem(lootOwner, quality))
                 {
                     LootStoreItem storeItem(itemEntry, 0, 100.0f, false, LOOT_MODE_DEFAULT, 0, 1, 1);
@@ -2364,8 +2882,16 @@ namespace DungeonMaps
 
     void OnBeforeSendLoot(Player* player, Loot* loot)
     {
-        if (!_config.Enable || !_config.QualityEffectsEnable || !player || !loot || loot->gold == 0 ||
-            loot->sourceGameObject)
+        if (!_config.Enable || !player || !loot)
+            return;
+
+        if (loot->sourceGameObject && loot->sourceGameObject->GetEntry() == _config.ChestEntry)
+        {
+            DistributeChestBeacons(loot->sourceGameObject);
+            return;
+        }
+
+        if (!_config.QualityEffectsEnable || loot->gold == 0 || loot->sourceGameObject)
             return;
 
         Map* map = player->GetMap();
@@ -2532,7 +3058,7 @@ namespace DungeonMaps
             {0, 40, 42, 18},
             {0, 20, 45, 35}
         };
-        uint8 quality = PickWeightedQuality(completionWeights[std::min<uint8>(run.Quality, 3)]);
+        uint8 quality = PickWeightedQuality(completionWeights[std::min<uint8>(run.Quality, 3)], true);
         if (quality == 0)
             quality = 1;
 
@@ -2556,6 +3082,7 @@ namespace DungeonMaps
             std::string const rewardName = proto ? proto->Name1 : "a dungeon map";
             GiveMapItem(lootOwner, rewardEntry, "Completion reward: " + rewardName + ".");
         }
+        DistributeRunBeacons(map, run);
     }
 
     void OnPlayerGiveXP(Player* player, uint32& amount, Unit* victim, uint8 xpSource)

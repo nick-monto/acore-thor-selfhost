@@ -60,8 +60,9 @@ import, no client patch needed.
   to *at the moment it dies*. Changing the setting later does not retroactively change how an
   already-fallen character is handled.
 - Inside an active `mod-dungeon-maps` run, Hardcore death handling is suspended: the character
-  keeps the Hardcore flag, but a death uses the core's normal ghost/resurrection path. The
-  ruleset resumes when the character leaves the instance.
+  keeps the Hardcore flag and can still be battle resurrected or resurrected normally before
+  releasing. Releasing the spirit inside the run returns the character to their dungeon entry
+  location. The ruleset resumes when the character leaves the instance.
 
 ## Pairing with Survivor
 

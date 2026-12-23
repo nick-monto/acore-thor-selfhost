@@ -5,20 +5,24 @@
 --
 -- Why the values below matter:
 --
---   * Data0 (lootId) = 0. Player::SendLoot only clears and regenerates a
+--   * Data0 (chest.lockId) = 43. The client opens a chest through the stock
+--     opening spell, and Spell::CheckCast refuses lockId 0 for OPEN_LOCK; a
+--     zero lock leaves the container visible but unclickable. 43 is the stock
+--     no-skill kneeling-open lock used by ordinary crates.
+--   * Data1 (chest.lootId) = 0. Player::SendLoot only clears and regenerates a
 --     chest's loot when the template has a non-zero chest.lootId, so a zero
 --     lootId is what preserves the loot the module filled in beforehand - the
 --     only way to show real player items, because LootItem has no room for
 --     enchants, gems or durability.
---   * Data2 (consumable) = 1. A consumed-on-use chest with a summon respawn
+--   * Data2 (chestRestockTime) = 0: no restock timer.
+--   * Data3 (chest.consumable) = 1. A consumed-on-use chest with a summon respawn
 --     time is despawned by GameObject::Update once its loot is released, so
 --     the module needs no cleanup timer of its own.
---   * Data9 / Data10 (min/max gold) are in gameobject_template_addon, and are
---     left at 0: SendLoot runs generateMoneyLoot for every gameobject no matter
---     what its lootId is, so non-zero gold here would inject money into every
---     single container.
+--   * gameobject_template_addon.mingold/maxgold stay 0: SendLoot runs
+--     generateMoneyLoot for every gameobject no matter what its lootId is, so
+--     non-zero gold here would inject money into every single container.
 --
--- Data8 (groupLootRules) is 0: this is a solo realm, there is nothing to roll.
+-- Data15 (groupLootRules) is 0: this is a solo realm, there is nothing to roll.
 -- displayId 4093 is the stock "Mangled Human Remains" model, the corpse pile the
 -- game itself uses. faction and flags on the addon row are 0: the container must
 -- be visible and clickable, and "owner only" is enforced in code
@@ -35,7 +39,7 @@ INSERT INTO `gameobject_template`
  `Data19`, `Data20`, `Data21`, `Data22`, `Data23`, `AIName`, `ScriptName`, `VerifiedBuild`)
 VALUES
 (5000000, 3, 4093, 'Remains', '', '', '', 1,
- 0, 0, 1, 0, 0, 0, 0, 0, 0, 0,
+ 43, 0, 0, 1, 0, 0, 0, 0, 0, 0,
  0, 0, 0, 0, 0, 0, 0, 0, 0,
  0, 0, 0, 0, 0, '', '', 12340);
 

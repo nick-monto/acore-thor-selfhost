@@ -2,8 +2,8 @@
  * mod-dungeon-maps - shared declarations.
  *
  * LFG-entry-keyed dungeon definitions, layout slices, quality tiers, fresh
- * instance creation, party entry, per-player return items, party/role-aware
- * and quality-aware creature scaling, level-appropriate loot replacement,
+ * instance creation, party entry, completion-chest return beacons, party/role-
+ * aware and quality-aware creature scaling, level-appropriate loot replacement,
  * encounter-based required-boss tracking, map drops and completion rewards.
  */
 
@@ -107,8 +107,17 @@ namespace DungeonMaps
     // the character is inside the map.
     bool IsPlayerInActiveRun(Player* player);
 
+    // True while a dungeon-map death rule is suspended for this player:
+    // either they are still in an active run, or they released inside a run
+    // and are waiting for the deferred return-to-entry ejection.
+    bool ShouldSuspendDeathRules(Player* player);
+
     void OnDestroyMap(Map* map);
     void OnPlayerMapChanged(Player* player);
+    void OnPlayerReleasedGhost(Player* player);
+    void OnPlayerUpdate(Player* player);
+    void OnPlayerLogin(Player* player);
+    bool OnPlayerCanRepopAtGraveyard(Player* player);
     void OnCreatureCalculateStatScale(Creature* creature, CreatureStatScale& scale);
     void OnAfterLootTemplateProcess(Loot* loot, LootStore const& store, Player* lootOwner);
     void OnBeforeSendLoot(Player* player, Loot* loot);

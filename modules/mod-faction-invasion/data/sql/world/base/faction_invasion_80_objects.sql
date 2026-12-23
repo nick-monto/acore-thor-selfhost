@@ -8,6 +8,10 @@
 --
 -- Why the values matter:
 --
+--   * Data0 (chest.lockId) = 43. The client opens a chest through the stock
+--     opening spell, and Spell::CheckCast refuses lockId 0 for OPEN_LOCK; a
+--     zero lock leaves the chest visible but unclickable. 43 is the stock
+--     no-skill kneeling-open lock used by ordinary crates.
 --   * Data1 (chest.lootId) = 0. Player::SendLoot only clears and regenerates a
 --     chest's loot when the template has a non-zero lootId, so a zero lootId is
 --     what preserves the loot the module filled in before the chest is opened.
@@ -35,7 +39,7 @@ INSERT INTO `gameobject_template`
  `Data19`, `Data20`, `Data21`, `Data22`, `Data23`, `AIName`, `ScriptName`, `VerifiedBuild`)
 VALUES
 (5000100, 3, 4093, 'Invasion Cache', '', '', '', 1,
- 0, 0, 0, 1, 0, 0, 0, 0, 0, 0,
+ 43, 0, 0, 1, 0, 0, 0, 0, 0, 0,
  0, 0, 0, 0, 0, 0, 0, 0, 0,
  0, 0, 0, 0, 0, '', '', 12340);
 

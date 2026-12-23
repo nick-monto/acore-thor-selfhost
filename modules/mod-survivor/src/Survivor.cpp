@@ -1088,7 +1088,7 @@ namespace Survivor
 
         // Dungeon-map runs suspend the Survivor death rules (including the
         // Hardcore-death container path): no gear drop and no forced revive.
-        if (DungeonMaps::IsPlayerInActiveRun(player))
+        if (DungeonMaps::ShouldSuspendDeathRules(player))
             return;
 
         // A container in a battleground would be unreachable after the match,
@@ -1368,7 +1368,7 @@ namespace Survivor
         // wrong. The battleground and arena exclusions live in
         // ReviveAtGraveyard.
         if (player->isDead() && IsFlagged(player) &&
-            !DungeonMaps::IsPlayerInActiveRun(player))
+            !DungeonMaps::ShouldSuspendDeathRules(player))
         {
             uint32 guidLow = player->GetGUID().GetCounter();
             TakePendingRevive(guidLow);

@@ -23,10 +23,12 @@ The container is independent of the corpse, so nothing about the revival can
 lose it: an unclaimed one stays where it fell until it is looted or expires.
 Battleground and arena deaths keep the core's own handling - no drop and no
 revival there. Active `mod-dungeon-maps` runs are also suspended: a death inside
-the run leaves the gear on the character and uses the core's normal
-ghost/resurrection path; the ruleset resumes after leaving the instance. A
-character promoted to Hardcore is the other exception: its death still drops a
-container, but it is never revived (see *The mode ladder*).
+the run leaves the gear on the character, and the character can still be battle
+resurrected or resurrected normally before releasing. Releasing the spirit
+inside the run returns the character to their dungeon entry location instead of
+dropping gear; the ruleset resumes after leaving the instance. A character
+promoted to Hardcore is the other exception: its death still drops a container,
+but it is never revived (see *The mode ladder*).
 
 The bank, the mail, the gold and the quest log are never touched. Opt-in is
 one-way, like Hardcore: there is no `.survivor off`. `.survivor status` reports

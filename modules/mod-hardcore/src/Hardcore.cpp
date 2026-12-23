@@ -308,7 +308,7 @@ namespace Hardcore
 
         // Dungeon-map runs suspend permadeath: the Hardcore flag is kept, but
         // this death is handled by the core's normal ghost/resurrection path.
-        if (DungeonMaps::IsPlayerInActiveRun(player))
+        if (DungeonMaps::ShouldSuspendDeathRules(player))
             return;
 
         Config const& cfg = GetConfig();

@@ -17,7 +17,7 @@ split into layout slices and four quality tiers.
   creature kills, so spell-credited events work.
 - **Item** (`mod_dungeon_maps_item`): one custom item per dungeon entry, slice
   and quality tier. The current catalog has 92 entries, 105 slices and 592 map
-  items; item `92001` is the return item.
+  items; item `92001` is the return beacon granted by the completion chest.
 
 ### Slicing rules
 
@@ -69,10 +69,15 @@ encounter mappings.
   health/damage tables, then missing damage roles reduce enemy health and
   missing tank/healer roles reduce enemy damage, before the quality multiplier.
 - Deaths inside an active run suspend `mod-hardcore` and `mod-survivor` death
-  consequences: the character keeps its ruleset flag, but the death uses the
-  core's normal ghost/resurrection path with no permadeath lock, gear drop, or
-  forced graveyard revive. The ruleset resumes once the character leaves the
-  instance.
+  consequences: the character keeps its ruleset flag and can still be battle
+  resurrected or resurrected normally before releasing. Releasing the spirit
+  while dead inside the run removes that character from the run and returns
+  them alive to the location where they entered the dungeon; an ejected member
+  forfeits the chest and return beacon. A solo release ends the run. The ruleset
+  resumes once the character is back outside the instance.
+- A logout/disconnect while dead inside a run is persisted and applies the same
+  return-to-entry ejection on the next login; if no stored entry location is
+  available, the core graveyard path is the fallback.
 - Boss satchels are awarded per required encounter to every party member in
   the instance and remain unchanged.
 - Completing the final required encounter spawns one shared **Dungeon Reward
@@ -80,30 +85,37 @@ encounter mappings.
   position. The party can loot it with normal group loot rules; it despawns
   after `DungeonMaps.ChestLifetimeSeconds` (default 10 minutes) or immediately
   when emptied.
+- Opening the cache grants one personal dungeon return beacon to each eligible
+  party member present in the instance. Return beacons are no longer handed out
+  when the map is used. If a member's bags are full, the beacon is delivered
+  automatically once a slot opens. A member who released or left the run is not
+  eligible. Existing return items from earlier runs remain usable.
 - The cache contains gold, level-appropriate cloth, bandages and healing/mana
   potions, level-appropriate gear rolls, and one completion dungeon map. Gold,
   consumable counts and gear roll count scale with map quality and the number
   of required bosses in the slice. Gear rolls are weighted toward items the
   party's armor and weapon proficiencies can use, with primary armor types
   weighted above off-type armor.
+- Reward quality rolls (chest gear, map drops, and completion maps) move 20% of
+  each tier's weight one tier higher. Gold and XP multipliers are unchanged.
 - The completion map is always at least Uncommon and is picked with these
-  quality weights:
+  quality weights after the 20% upward shift:
 
 | Completed quality | Common | Uncommon | Rare | Epic |
 |---|---:|---:|---:|---:|
-| Common | 0% | 75% | 20% | 5% |
-| Uncommon | 0% | 60% | 30% | 10% |
-| Rare | 0% | 40% | 42% | 18% |
-| Epic | 0% | 20% | 45% | 35% |
+| Common | 0% | 60% | 31% | 9% |
+| Uncommon | 0% | 48% | 36% | 16% |
+| Rare | 0% | 32% | 42% | 26% |
+| Epic | 0% | 16% | 40% | 44% |
 
 - Hostile creatures can drop map items: 0.5% normal, 2% elite, 10% boss by
   default.  Quality weights by source rank:
 
 | Source | Common | Uncommon | Rare | Epic |
 |---|---:|---:|---:|---:|
-| Normal | 80% | 15% | 4% | 1% |
-| Elite | 60% | 25% | 12% | 3% |
-| Boss | 40% | 30% | 20% | 10% |
+| Normal | 64% | 28% | 7% | 1% |
+| Elite | 48% | 32% | 15% | 5% |
+| Boss | 32% | 32% | 22% | 14% |
 
 Unlocked dungeon selection is weighted toward the player's level using the
 LFG target level; old unlocked maps stay eligible at lower weight.
