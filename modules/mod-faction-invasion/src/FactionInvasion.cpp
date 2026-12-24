@@ -367,10 +367,11 @@ namespace
                 float angle = 6.28318530718f * float(angleIndex) / float(kAngles);
                 float x = centerX + std::cos(angle) * distance;
                 float y = centerY + std::sin(angle) * distance;
-                float z = 0.0f;
-                if (!IsClearSpawnGround(map, x, y, centerZ, z))
-                    return false;
-                if (std::fabs(z - centerZ) > kMaxAreaHeightDeviation)
+                // Trees, rocks and buildings are local obstacles, not terrain
+                // relief. Validate the terrain profile here and let each mob
+                // and accent pick its own collision-free point below.
+                float z = ResolveZ(map, x, y, centerZ);
+                if (!std::isfinite(z) || std::fabs(z - centerZ) > kMaxAreaHeightDeviation)
                     return false;
                 if (map->GetZoneId(PHASEMASK_NORMAL, x, y, z) != area.zoneId)
                     return false;
@@ -1817,7 +1818,9 @@ namespace FactionInvasion
             if (BuildEvent(player, *area, message))
                 return;
         }
-        LOG_DEBUG("module", "mod-faction-invasion: start failed: {}", message);
+        if (player)
+            player->SendSystemMessage(Acore::StringFormat("Invasion start failed: {}", message));
+        LOG_WARN("module", "mod-faction-invasion: start failed for player {}: {}", start->playerGuid, message);
     }
 
     bool StopEvent(std::string& message)
