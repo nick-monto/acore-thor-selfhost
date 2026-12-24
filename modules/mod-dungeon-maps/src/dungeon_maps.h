@@ -40,6 +40,7 @@ namespace DungeonMaps
         bool LootScalingEnable        = true;
         bool BossSatchelEnable        = true;
         bool QualityEffectsEnable     = true;
+        bool MapModifiersEnable        = true;
         bool MapDropEnable            = true;
         float MapDropNormalChance     = 0.5f;
         float MapDropEliteChance      = 2.0f;
@@ -115,6 +116,7 @@ namespace DungeonMaps
     void OnDestroyMap(Map* map);
     void OnPlayerMapChanged(Player* player);
     void OnPlayerReleasedGhost(Player* player);
+    void OnPlayerJustDied(Player* player);
     void OnPlayerUpdate(Player* player);
     void OnPlayerLogin(Player* player);
     bool OnPlayerCanRepopAtGraveyard(Player* player);

@@ -51,6 +51,7 @@
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 #include "SpellScript.h"
+#include "Timer.h"
 
 namespace
 {
@@ -79,6 +80,52 @@ namespace
         std::set<uint32> RequiredEncounters;
         std::set<uint32> DefeatedEncounters;
         bool Completed = false;
+        bool Cursed = false;
+        bool PerfectRun = true;
+        uint32 StartedAtMs = 0;
+        std::vector<uint8> Modifiers;
+    };
+
+    enum class MapModifier : uint8
+    {
+        Berserk = 0,
+        Ironhide,
+        GlassCannon,
+        Bloodied,
+        Unstable,
+        Count,
+    };
+
+    struct MapModifierInfo
+    {
+        char const* Name;
+        char const* Description;
+        float HealthMultiplier;
+        float DamageMultiplier;
+        float RewardMultiplier;
+        float AffixMultiplier;
+    };
+
+    static constexpr MapModifierInfo kMapModifiers[] =
+    {
+        {"Berserk", "Creatures deal 25% more damage and have 10% less health.",
+         0.90f, 1.25f, 1.00f, 1.00f},
+        {"Ironhide", "Creatures have 30% more health and deal 15% less damage.",
+         1.30f, 0.85f, 1.00f, 1.00f},
+        {"Glass Cannon", "Creatures deal 40% more damage, have 25% less health, and drop richer rewards.",
+         0.75f, 1.40f, 1.15f, 1.00f},
+        {"Bloodied", "Creatures have 15% more health and damage; rewards are 15% richer.",
+         1.15f, 1.15f, 1.15f, 1.00f},
+        {"Unstable", "Creature affixes are much more likely; rewards are 10% richer.",
+         1.00f, 1.00f, 1.10f, 1.75f},
+    };
+
+    struct RunModifierTotals
+    {
+        float Health = 1.0f;
+        float Damage = 1.0f;
+        float Reward = 1.0f;
+        float Affix = 1.0f;
     };
 
     DungeonMaps::Config _config;
@@ -113,6 +160,150 @@ namespace
         static constexpr float values[] = {1.0f, 1.5f, 2.0f, 3.0f};
         return values[std::min<uint8>(quality, 3)];
     }
+
+    char const* MapModifierName(uint8 id)
+    {
+        if (id >= static_cast<uint8>(MapModifier::Count))
+            return "Unknown";
+        return kMapModifiers[id].Name;
+    }
+
+    char const* MapModifierDescription(uint8 id)
+    {
+        if (id >= static_cast<uint8>(MapModifier::Count))
+            return "";
+        return kMapModifiers[id].Description;
+    }
+
+    uint32 RunParSeconds(DungeonRun const& run)
+    {
+        uint32 const bossCount = std::max<uint32>(
+            1, static_cast<uint32>(run.RequiredEncounters.size()));
+        return 300 + 180 * bossCount;
+    }
+
+    uint32 RunElapsedSeconds(DungeonRun const& run)
+    {
+        if (!run.StartedAtMs)
+            return 0;
+        return getMSTimeDiff(run.StartedAtMs, getMSTime()) / 1000;
+    }
+
+    RunModifierTotals GetRunModifierTotals(DungeonRun const& run)
+    {
+        RunModifierTotals totals;
+        if (!_config.MapModifiersEnable)
+            return totals;
+
+        for (uint8 id : run.Modifiers)
+        {
+            if (id >= static_cast<uint8>(MapModifier::Count))
+                continue;
+            MapModifierInfo const& modifier = kMapModifiers[id];
+            totals.Health *= modifier.HealthMultiplier;
+            totals.Damage *= modifier.DamageMultiplier;
+            totals.Reward *= modifier.RewardMultiplier;
+            totals.Affix *= modifier.AffixMultiplier;
+        }
+
+        if (run.Cursed)
+        {
+            totals.Health *= 1.15f;
+            totals.Damage *= 1.15f;
+            totals.Reward *= 1.25f;
+            totals.Affix *= 1.25f;
+        }
+
+        return totals;
+    }
+
+    float RunAffixMultiplier(DungeonRun const& run)
+    {
+        float multiplier = _config.QualityEffectsEnable
+            ? QualityAffixMultiplier(run.Quality) : 1.0f;
+        if (_config.MapModifiersEnable)
+            multiplier *= GetRunModifierTotals(run).Affix;
+        return multiplier;
+    }
+
+    float RunRewardMultiplier(DungeonRun const& run)
+    {
+        float multiplier = _config.QualityEffectsEnable
+            ? QualityRewardMultiplier(run.Quality) : 1.0f;
+        if (_config.MapModifiersEnable)
+            multiplier *= GetRunModifierTotals(run).Reward;
+        return multiplier;
+    }
+
+    void RollMapModifiers(DungeonRun& run)
+    {
+        run.Modifiers.clear();
+        if (!_config.MapModifiersEnable)
+        {
+            run.Cursed = false;
+            return;
+        }
+
+        uint32 count = 0;
+        switch (std::min<uint8>(run.Quality, 3))
+        {
+            case 1:
+                count = urand(0, 99) < 50 ? 1 : 0;
+                break;
+            case 2:
+                count = 1;
+                break;
+            case 3:
+                count = 2;
+                break;
+            default:
+                break;
+        }
+        if (run.Cursed)
+            ++count;
+
+        uint8 pool[static_cast<size_t>(MapModifier::Count)] = {0, 1, 2, 3, 4};
+        for (uint32 i = 0; i < static_cast<uint32>(MapModifier::Count); ++i)
+        {
+            uint32 const j = urand(i, static_cast<uint32>(MapModifier::Count) - 1);
+            std::swap(pool[i], pool[j]);
+        }
+
+        count = std::min<uint32>(count, static_cast<uint32>(MapModifier::Count));
+        for (uint32 i = 0; i < count; ++i)
+            run.Modifiers.push_back(pool[i]);
+    }
+
+    std::string BuildModifierSummary(DungeonRun const& run)
+    {
+        std::string summary;
+        if (run.Cursed)
+            summary = "Cursed";
+        for (uint8 id : run.Modifiers)
+        {
+            if (!summary.empty())
+                summary += ", ";
+            summary += MapModifierName(id);
+        }
+        return summary;
+    }
+
+    std::string BuildModifierDetails(DungeonRun const& run)
+    {
+        std::string details;
+        auto append = [&details](std::string const& text)
+        {
+            if (!details.empty())
+                details += "; ";
+            details += text;
+        };
+
+        if (run.Cursed)
+            append("Cursed (+1 modifier; stronger enemies; richer rewards)");
+        for (uint8 id : run.Modifiers)
+            append(std::string(MapModifierName(id)) + " (" + MapModifierDescription(id) + ")");
+        return details;
+    }
 }
 
 namespace DungeonMaps
@@ -133,6 +324,7 @@ namespace DungeonMaps
         _config.LootScalingEnable = sConfigMgr->GetOption<bool>("DungeonMaps.LootScalingEnable", true);
         _config.BossSatchelEnable = sConfigMgr->GetOption<bool>("DungeonMaps.BossSatchelEnable", true);
         _config.QualityEffectsEnable = sConfigMgr->GetOption<bool>("DungeonMaps.QualityEffectsEnable", true);
+        _config.MapModifiersEnable = sConfigMgr->GetOption<bool>("DungeonMaps.MapModifiersEnable", true);
         _config.MapDropEnable = sConfigMgr->GetOption<bool>("DungeonMaps.MapDropEnable", true);
         _config.MapDropNormalChance = std::clamp(
             sConfigMgr->GetOption<float>("DungeonMaps.MapDropNormalChance", 0.5f), 0.0f, 100.0f);
@@ -486,6 +678,7 @@ namespace
         std::vector<ObjectGuid> Members;
         std::map<ObjectGuid, uint8> Roles;
         bool Casting = false;
+        bool Cursed = false;
         uint32 CreatedTs = 0;
     };
 
@@ -724,7 +917,8 @@ namespace
 
     void RegisterRun(DungeonMaps::Item const& item, DungeonMaps::Dungeon const& dungeon,
                      DungeonMaps::Slice const& slice, uint32 instanceId,
-                     std::vector<PartyMemberPlan> const& plans, ObjectGuid ownerGuid)
+                     std::vector<PartyMemberPlan> const& plans, ObjectGuid ownerGuid,
+                     bool cursed)
     {
         DungeonRun run;
         run.Key = dungeon.Key;
@@ -734,6 +928,8 @@ namespace
         run.MapId = dungeon.MapId;
         run.InstanceId = instanceId;
         run.OwnerGuid = ownerGuid;
+        run.Cursed = cursed && _config.MapModifiersEnable;
+        run.StartedAtMs = getMSTime();
 
         for (PartyMemberPlan const& plan : plans)
         {
@@ -749,18 +945,18 @@ namespace
             if (encounterId)
                 run.RequiredEncounters.insert(encounterId);
         }
+        RollMapModifiers(run);
 
-        float const affixMultiplier = _config.QualityEffectsEnable
-            ? QualityAffixMultiplier(run.Quality) : 1.0f;
         CreatureAffixes::Manager::instance().SetInstanceRollMultiplier(
-            run.MapId, run.InstanceId, affixMultiplier);
+            run.MapId, run.InstanceId, RunAffixMultiplier(run));
 
         LOG_INFO("module",
                  "mod-dungeon-maps: registered run {} slice {} map {} instance {} level {} party {} "
-                 "(tank {} healer {} damage {})",
+                 "(tank {} healer {} damage {}) cursed {} modifiers [{}]",
                  run.Key, run.SliceKey, run.MapId, run.InstanceId,
                  uint32(run.EffectiveLevel), uint32(run.PartySize),
-                 uint32(run.Tanks), uint32(run.Healers), uint32(run.Damages));
+                 uint32(run.Tanks), uint32(run.Healers), uint32(run.Damages),
+                 run.Cursed ? "yes" : "no", BuildModifierSummary(run));
 
         std::lock_guard<std::mutex> lock(_runsMutex);
         _runs[{run.MapId, run.InstanceId}] = std::move(run);
@@ -1079,12 +1275,12 @@ namespace
             SendAddon(player, "close");
     }
 
-    void SendRoleMenu(Player* player)
+    void SendRoleMenu(Player* player, bool isOwner)
     {
         if (!player || !player->GetSession())
             return;
 
-        SendAddon(player, "role");
+        SendAddon(player, isOwner ? "role\towner" : "role");
         Notify(player, "Choose your role for the dungeon map.");
     }
 
@@ -1118,6 +1314,22 @@ namespace
                std::to_string(total) + bosses;
     }
 
+    std::string BuildModifierPayload(DungeonRun const& run)
+    {
+        std::string payload = "mods";
+        if (run.Cursed)
+            payload += "\tCursed";
+        for (uint8 id : run.Modifiers)
+            payload += std::string("\t") + MapModifierName(id);
+        return payload;
+    }
+
+    std::string BuildRunStatusPayload(DungeonRun const& run)
+    {
+        return "run\t" + std::to_string(RunElapsedSeconds(run)) + "\t" +
+               (run.PerfectRun ? "1" : "0") + "\t" + std::to_string(RunParSeconds(run));
+    }
+
     void SendTracker(Player* player, Map* map, DungeonRun const& run)
     {
         if (!player || !map)
@@ -1126,6 +1338,8 @@ namespace
         std::string const payload = BuildTrackerPayload(run);
         if (!payload.empty())
             SendAddon(player, payload);
+        SendAddon(player, BuildModifierPayload(run));
+        SendAddon(player, BuildRunStatusPayload(run));
     }
 
     void SendTrackerToRun(Map* map, DungeonRun const& run)
@@ -1198,7 +1412,7 @@ namespace
         }
     }
 
-    bool TakeRoleSelection(ObjectGuid ownerGuid, std::map<ObjectGuid, uint8>& roles)
+    bool TakeRoleSelection(ObjectGuid ownerGuid, std::map<ObjectGuid, uint8>& roles, bool& cursed)
     {
         std::lock_guard<std::mutex> lock(_roleSelectionsMutex);
         auto it = _roleSelections.find(ownerGuid);
@@ -1206,6 +1420,7 @@ namespace
             return false;
 
         roles = it->second.Roles;
+        cursed = it->second.Cursed;
         _roleSelections.erase(it);
         return true;
     }
@@ -1257,7 +1472,7 @@ namespace
         }
 
         for (PartyMemberPlan const& plan : plans)
-            SendRoleMenu(plan.Member);
+            SendRoleMenu(plan.Member, plan.Member && plan.Member->GetGUID() == pending.OwnerGuid);
         return true;
     }
 
@@ -1299,7 +1514,7 @@ namespace
         return true;
     }
 
-    void HandleRoleSelection(Player* player, uint8 role)
+    void HandleRoleSelection(Player* player, uint8 role, bool cursed)
     {
         if (!player || !role)
             return;
@@ -1320,6 +1535,10 @@ namespace
                     continue;
 
                 ownerGuid = entry.first;
+                // Only the map owner chooses the cursed modifier; member menus
+                // never show the checkbox, but ignore a stray flag defensively.
+                if (player->GetGUID() == entry.first)
+                    session.Cursed = cursed;
                 if (session.Casting || session.Roles[player->GetGUID()] != 0)
                 {
                     alreadyChosen = true;
@@ -1386,9 +1605,17 @@ namespace
         if (msg.compare(0, prefixLength, prefix) != 0)
             return true;
 
-        std::string const token = msg.substr(prefixLength);
+        std::string const payload = msg.substr(prefixLength);
+        std::string token = payload;
+        bool cursed = false;
+        if (size_t const tab = payload.find('\t'); tab != std::string::npos)
+        {
+            token = payload.substr(0, tab);
+            std::string const flag = payload.substr(tab + 1);
+            cursed = flag == "1" || flag == "cursed";
+        }
         if (uint8 const role = RoleFromToken(token))
-            HandleRoleSelection(player, role);
+            HandleRoleSelection(player, role, cursed);
         return false;
     }
 
@@ -1401,7 +1628,8 @@ namespace
         }
 
         std::map<ObjectGuid, uint8> selectedRoles;
-        if (!TakeRoleSelection(user->GetGUID(), selectedRoles))
+        bool cursed = false;
+        if (!TakeRoleSelection(user->GetGUID(), selectedRoles, cursed))
         {
             Notify(user, "Dungeon map role selection is no longer active.");
             return false;
@@ -1504,7 +1732,7 @@ namespace
             bound.push_back(target);
         }
 
-        RegisterRun(*itemDef, *dungeon, *slice, instanceId, plans, user->GetGUID());
+        RegisterRun(*itemDef, *dungeon, *slice, instanceId, plans, user->GetGUID(), cursed);
 
         Map* instanceMap = sMapMgr->CreateMap(dungeon->MapId, user);
         if (!instanceMap || instanceMap->GetInstanceId() != instanceId ||
@@ -2002,7 +2230,11 @@ namespace
         uint8 const bracketIndex = std::min<uint8>(static_cast<uint8>(bracket - 1), 15);
         uint8 const quality = std::min<uint8>(run.Quality, 3);
         uint32 const bossCount = std::max<uint32>(1, static_cast<uint32>(run.RequiredEncounters.size()));
-        float const rewardMultiplier = QualityRewardMultiplier(run.Quality) * SliceRewardMultiplier(bossCount);
+        bool const perfect = run.PerfectRun;
+        bool const timed = RunElapsedSeconds(run) <= RunParSeconds(run);
+        float const bonusMultiplier = (perfect ? 1.15f : 1.0f) * (timed ? 1.15f : 1.0f);
+        float const rewardMultiplier = RunRewardMultiplier(run) *
+            SliceRewardMultiplier(bossCount) * bonusMultiplier;
         uint32 const minGold = static_cast<uint32>(float(kChestGoldMin[bracketIndex]) * rewardMultiplier);
         uint32 const maxGold = static_cast<uint32>(float(kChestGoldMax[bracketIndex]) * rewardMultiplier);
         go->loot.gold = urand(minGold, std::max(minGold, maxGold));
@@ -2016,7 +2248,8 @@ namespace
         AddChestLootItem(go->loot, consumables.HealingPotion, potionCount);
         AddChestLootItem(go->loot, consumables.ManaPotion, potionCount);
 
-        uint32 const gearRolls = 1 + std::min<uint32>(2, (bossCount - 1) / 2) + (quality >= 3 ? 1 : 0);
+        uint32 const gearRolls = 1 + std::min<uint32>(2, (bossCount - 1) / 2) +
+            (quality >= 3 ? 1 : 0) + ((perfect || timed) ? 1 : 0);
         for (uint32 i = 0; i < gearRolls; ++i)
         {
             uint8 const gearQuality = PickWeightedQuality(kChestGearWeights[quality], true);
@@ -2416,6 +2649,11 @@ namespace
             DungeonMaps::OnPlayerMapChanged(player);
         }
 
+        void OnPlayerJustDied(Player* player) override
+        {
+            DungeonMaps::OnPlayerJustDied(player);
+        }
+
         void OnPlayerReleasedGhost(Player* player) override
         {
             DungeonMaps::OnPlayerReleasedGhost(player);
@@ -2660,6 +2898,40 @@ namespace DungeonMaps
         }
 
         SendTracker(player, map, run);
+        std::string const modifiers = BuildModifierDetails(run);
+        if (!modifiers.empty())
+            Notify(player, "Dungeon map modifiers: " + modifiers + ".");
+    }
+
+    void OnPlayerJustDied(Player* player)
+    {
+        if (!_config.Enable || !player)
+            return;
+
+        Map* map = player->FindMap();
+        if (!map || !map->IsDungeon())
+            return;
+
+        DungeonRun run;
+        bool changed = false;
+        {
+            std::lock_guard<std::mutex> lock(_runsMutex);
+            auto it = _runs.find({map->GetId(), map->GetInstanceId()});
+            if (it == _runs.end() ||
+                !it->second.PartyGuids.count(player->GetGUID().GetCounter()) ||
+                !it->second.PerfectRun)
+                return;
+
+            it->second.PerfectRun = false;
+            run = it->second;
+            changed = true;
+        }
+
+        if (!changed)
+            return;
+
+        NotifyRunPlayers(map, run, "A party member died; Perfect Run lost.");
+        SendTrackerToRun(map, run);
     }
 
     void OnPlayerReleasedGhost(Player* player)
@@ -2755,8 +3027,9 @@ namespace DungeonMaps
 
         float const qualityMultiplier = _config.QualityEffectsEnable
             ? QualityScalingMultiplier(run.Quality) : 1.0f;
-        health *= qualityMultiplier;
-        damage *= qualityMultiplier;
+        RunModifierTotals const modifierTotals = GetRunModifierTotals(run);
+        health *= qualityMultiplier * modifierTotals.Health;
+        damage *= qualityMultiplier * modifierTotals.Damage;
 
         // Deterministic per-spawn spread: every creature sits within +/-3
         // levels of the party average, clamped to the 1-80 level range.
@@ -2800,8 +3073,7 @@ namespace DungeonMaps
         DungeonRun run;
         bool const hasRun = map->IsDungeon() &&
             GetRun(map->GetId(), map->GetInstanceId(), run) && run.EffectiveLevel;
-        float const rewardMultiplier = hasRun && _config.QualityEffectsEnable
-            ? QualityRewardMultiplier(run.Quality) : 1.0f;
+        float const rewardMultiplier = hasRun ? RunRewardMultiplier(run) : 1.0f;
 
         if (hasRun && _config.LootScalingEnable && !_lootPools.empty())
         {
@@ -2918,7 +3190,7 @@ namespace DungeonMaps
             return;
         }
 
-        if (!_config.QualityEffectsEnable || loot->gold == 0 || loot->sourceGameObject)
+        if (loot->gold == 0 || loot->sourceGameObject)
             return;
 
         Map* map = player->GetMap();
@@ -2930,7 +3202,7 @@ namespace DungeonMaps
             !run.PartyGuids.count(player->GetGUID().GetCounter()))
             return;
 
-        float const multiplier = QualityRewardMultiplier(run.Quality);
+        float const multiplier = RunRewardMultiplier(run);
         if (multiplier <= 1.0f)
             return;
 
@@ -3060,6 +3332,15 @@ namespace DungeonMaps
         if (!_config.CompletionRewardEnable)
             return;
 
+        bool const perfect = run.PerfectRun;
+        bool const timed = RunElapsedSeconds(run) <= RunParSeconds(run);
+        if (perfect && timed)
+            NotifyRunPlayers(map, run, "Perfect Run and time trial! Bonus rewards unlocked.");
+        else if (perfect)
+            NotifyRunPlayers(map, run, "Perfect Run! Bonus rewards unlocked.");
+        else if (timed)
+            NotifyRunPlayers(map, run, "Time trial complete! Bonus rewards unlocked.");
+
         Player* owner = ObjectAccessor::FindConnectedPlayer(run.OwnerGuid);
         if (!owner || !owner->IsInWorld() || owner->GetInstanceId() != run.InstanceId)
             owner = nullptr;
@@ -3114,7 +3395,7 @@ namespace DungeonMaps
 
     void OnPlayerGiveXP(Player* player, uint32& amount, Unit* victim, uint8 xpSource)
     {
-        if (!_config.Enable || !_config.QualityEffectsEnable || !player || !victim ||
+        if (!_config.Enable || !player || !victim ||
             xpSource != XPSOURCE_KILL)
             return;
 
@@ -3131,7 +3412,7 @@ namespace DungeonMaps
             !run.PartyGuids.count(player->GetGUID().GetCounter()))
             return;
 
-        float const multiplier = QualityRewardMultiplier(run.Quality);
+        float const multiplier = RunRewardMultiplier(run);
         if (multiplier <= 1.0f)
             return;
 

@@ -74,6 +74,15 @@ DungeonMaps.BossSatchelEnable = 1
 DungeonMaps.QualityEffectsEnable = 1
 
 #
+#    DungeonMaps.MapModifiersEnable
+#        Roll run-wide map modifiers (Berserk, Ironhide, Glass Cannon, Bloodied,
+#        Unstable) and enable the cursed-map option. Modifiers are displayed in
+#        the tracker and are rolled when the map is used.
+#        Default: 1
+#
+DungeonMaps.MapModifiersEnable = 1
+
+#
 #    DungeonMaps.MapDropEnable
 #        Allow hostile world and dungeon creatures to drop dungeon map items.
 #        Default: 1

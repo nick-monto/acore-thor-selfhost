@@ -55,12 +55,40 @@ The affix chance multiplier is applied per map instance through
 guaranteed.  XP uses `OnPlayerGiveXP`, creature gold is scaled when the loot
 window is sent, and loot replacement scales its quality/quantity rolls.
 
+## Map modifiers, cursed maps, and perfect runs
+
+Each run rolls run-wide modifiers when the map is used. Common maps have none;
+Uncommon maps have a 50% chance of one; Rare maps get one; Epic maps get two.
+The owner can also check **Cursed** in the role dialog to add one modifier and
+apply an extra 15% creature health/damage, 25% reward multiplier, and 25%
+affix-pressure multiplier.
+
+| Modifier | Creature health | Creature damage | Reward multiplier | Affix multiplier |
+|---|---:|---:|---:|---:|
+| Berserk | 0.90x | 1.25x | 1.00x | 1.00x |
+| Ironhide | 1.30x | 0.85x | 1.00x | 1.00x |
+| Glass Cannon | 0.75x | 1.40x | 1.15x | 1.00x |
+| Bloodied | 1.15x | 1.15x | 1.15x | 1.00x |
+| Unstable | 1.00x | 1.00x | 1.10x | 1.75x |
+
+Reward multipliers apply to creature XP, gold, loot quality/quantity rolls, and
+completion-chest gold; the affix multiplier stacks with the quality multiplier.
+The server sends the rolled modifiers, run timer, and Perfect Run state to the
+companion add-on and announces the modifier list when a player enters the run.
+
+A run is a **Perfect Run** until any party member dies inside the instance.
+Completing under the par time (300 seconds plus 180 seconds per required
+encounter) is a **Time Trial** clear. Either achievement adds one gear roll to
+the completion chest and a 15% gold bonus for each achievement earned.
+
 ## Client add-on
 
 The companion `DungeonMaps` add-on rebuilds map-item tooltips and shows a
-boss checklist while inside a dungeon-map instance. The server sends tracker
-updates on map entry and after each required encounter, including heroic
-encounter mappings.
+boss checklist, rolled modifiers, run timer, and Perfect Run state while inside
+a dungeon-map instance. The server sends tracker updates on map entry, after
+each required encounter, and when a party member dies, including heroic
+encounter mappings. The role dialog shows a Cursed checkbox only to the map
+owner.
 
 ## Scaling and rewards
 
@@ -132,6 +160,7 @@ LFG target level; old unlocked maps stay eligible at lower weight.
 | `DungeonMaps.LootScalingEnable` | 1 | replace gear drops with level pools |
 | `DungeonMaps.BossSatchelEnable` | 1 | award a Fine Satchel per required encounter |
 | `DungeonMaps.QualityEffectsEnable` | 1 | quality HP/damage, affix, loot, XP/gold multipliers |
+| `DungeonMaps.MapModifiersEnable` | 1 | rolled run modifiers, cursed option, and their effects |
 | `DungeonMaps.MapDropEnable` | 1 | hostile creatures can drop map items |
 | `DungeonMaps.MapDropNormalChance` | 0.5 | normal creature drop percent |
 | `DungeonMaps.MapDropEliteChance` | 2.0 | elite drop percent |
