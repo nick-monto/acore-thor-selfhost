@@ -54,6 +54,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -201,6 +202,7 @@ namespace
         bool openToAll = false;
         uint32 mapId = 0;
         uint32 zoneId = 0;
+        int32 instanceId = 0;
         float x = 0.0f;
         float y = 0.0f;
         uint64 beaconGuid = 0;
@@ -230,6 +232,11 @@ namespace
     std::optional<PendingStart> _pendingStart;
     std::optional<uint32> _pendingComplete; // forced winner guid; 0 = normal winner
     bool _pendingStop = false;
+    // Fast-path gates for OnMapUpdate: most maps have no event or world-thread work queued.
+    std::atomic<bool> _hasMapWork{false};
+    std::atomic<bool> _eventActive{false};
+    std::atomic<uint32> _activeMapId{0};
+    std::atomic<int32> _activeInstanceId{0};
     std::atomic<uint32> _nextChestId{0};
     std::vector<std::pair<uint32, uint64>> _expiredChests; // map id -> gameobject raw GUID
     std::unordered_map<uint64, ChestInfo> _chests;        // gameobject raw GUID -> info
@@ -265,6 +272,18 @@ namespace
     {
         uint8 bracket = uint8((std::max<uint8>(1, std::min<uint8>(80, level)) - 1) / 5 + 1);
         return std::min<uint8>(bracket, kMaxBracket);
+    }
+
+    uint8 DifficultyForElites(uint8 elites)
+    {
+        return uint8(1 + (elites >= 1 ? 1 : 0) + (elites >= 2 ? 1 : 0));
+    }
+
+    void RefreshMapWorkLocked()
+    {
+        bool const work = _pendingStart.has_value() || _pendingStop || _pendingComplete.has_value() ||
+                          !_expiredChests.empty();
+        _hasMapWork.store(work, std::memory_order_release);
     }
 
     uint32 WeightedPick(std::vector<std::pair<uint32, uint32>> const& choices)
@@ -446,7 +465,7 @@ namespace
         SendPacket(player, "1\tnone");
     }
 
-    std::string StartBody(Event const& event)
+    std::string StartBody(Event const& event, bool announce = true)
     {
         float left = 0.0f;
         float right = 0.0f;
@@ -460,12 +479,12 @@ namespace
             event.mapId, event.zoneId, event.x, event.y, event.radius,
             left, right, top, bottom,
             event.themeName, event.faction, event.totalMobs, event.totalElites,
-            event.difficulty, remaining, _config.Announce ? 1 : 0);
+            event.difficulty, remaining, _config.Announce && announce ? 1 : 0);
     }
 
-    void SendStart(Player* player, Event const& event)
+    void SendStart(Player* player, Event const& event, bool announce = true)
     {
-        SendPacket(player, StartBody(event));
+        SendPacket(player, StartBody(event, announce));
     }
 
     std::string ChestBody(ChestInfo const& chest)
@@ -497,7 +516,7 @@ namespace
             {
                 (void)raw;
                 if (chest.mapId == player->GetMapId() && chest.zoneId == player->GetZoneId() &&
-                    chest.expiresAt > now)
+                    chest.instanceId == player->GetInstanceId() && chest.expiresAt > now)
                     chests.push_back(chest);
             }
         }
@@ -514,22 +533,24 @@ namespace
         std::string body;
         {
             std::lock_guard<std::mutex> guard(_mutex);
-            if (!_event || _event->zoneId != player->GetZoneId())
+            if (!_event || _event->zoneId != player->GetZoneId() ||
+                _event->mapId != player->GetMapId() || _event->instanceId != player->GetInstanceId())
                 body = "1\tnone";
             else
-                body = StartBody(*_event);
+                body = StartBody(*_event, false);
         }
         SendPacket(player, body);
         SendChests(player);
     }
 
-    void BroadcastZone(uint32 zoneId, std::string const& body)
+    void BroadcastEvent(uint32 mapId, int32 instanceId, uint32 zoneId, std::string const& body)
     {
         for (auto const& [accountId, session] : sWorldSessionMgr->GetAllSessions())
         {
             (void)accountId;
             Player* player = session ? session->GetPlayer() : nullptr;
-            if (!IsRealPlayer(player) || player->GetZoneId() != zoneId)
+            if (!IsRealPlayer(player) || player->GetZoneId() != zoneId ||
+                player->GetMapId() != mapId || player->GetInstanceId() != instanceId)
                 continue;
             SendPacket(player, body);
         }
@@ -567,7 +588,7 @@ namespace
 
         if (guids.empty())
         {
-            BroadcastZone(zoneId, "1\tmobs\t0");
+            BroadcastEvent(map->GetId(), map->GetInstanceId(), zoneId, "1\tmobs\t0");
             return;
         }
 
@@ -578,7 +599,8 @@ namespace
         {
             if (chunk.empty())
                 return;
-            BroadcastZone(zoneId, Acore::StringFormat("1\tmobs\t{}\t{}", seq++, chunk));
+            BroadcastEvent(map->GetId(), map->GetInstanceId(), zoneId,
+                          Acore::StringFormat("1\tmobs\t{}\t{}", seq++, chunk));
             chunk.clear();
             sent = true;
         };
@@ -601,7 +623,7 @@ namespace
         flush();
 
         if (!sent)
-            BroadcastZone(zoneId, "1\tmobs\t0");
+            BroadcastEvent(map->GetId(), map->GetInstanceId(), zoneId, "1\tmobs\t0");
     }
 
     void ApplyThemeModifier(CreatureStatScale& scale, Theme const& theme)
@@ -657,10 +679,15 @@ namespace
         {
             float angle = frand(0.0f, 6.28318530718f);
             float distance = frand(0.0f, radius);
-            x += std::cos(angle) * distance;
-            y += std::sin(angle) * distance;
+            float spotX = 0.0f, spotY = 0.0f, spotZ = 0.0f;
+            if (!FindSpawnPoint(map, x, y, z, radius, angle, distance, spotX, spotY, spotZ))
+                return 0;
+            x = spotX;
+            y = spotY;
+            z = spotZ;
         }
-        z = ResolveZ(map, x, y, z);
+        else
+            z = ResolveZ(map, x, y, z);
 
         TempSummon* carrier = map->SummonCreature(_config.GroundCarrierEntry,
                                                   Position(x, y, z, 0.0f),
@@ -686,20 +713,22 @@ namespace
         if (!map || it == _accents.end() || it->second.empty())
             return;
 
-        uint32 count = uint32(urand(4, 6));
+        uint32 count = std::min<uint32>(uint32(urand(4, 6)), uint32(it->second.size()));
         uint32 durationSec = std::max<uint32>(1, durationMs / 1000);
+        std::vector<uint32> pool;
+        for (uint32 accentIndex = 0; accentIndex < it->second.size(); ++accentIndex)
+            pool.push_back(accentIndex);
+
         std::vector<uint32> picks;
+        picks.reserve(count);
         for (uint32 i = 0; i < count; ++i)
         {
-            if (i < it->second.size())
-            {
-                picks.push_back(i);
-                continue;
-            }
             std::vector<std::pair<uint32, uint32>> choices;
-            for (uint32 accentIndex = 0; accentIndex < it->second.size(); ++accentIndex)
+            for (uint32 accentIndex : pool)
                 choices.emplace_back(accentIndex, it->second[accentIndex].weight);
-            picks.push_back(WeightedPick(choices));
+            uint32 const picked = WeightedPick(choices);
+            picks.push_back(picked);
+            pool.erase(std::remove(pool.begin(), pool.end(), picked), pool.end());
         }
         for (uint32 i = picks.size(); i > 1; --i)
             std::swap(picks[i - 1], picks[urand(0, i - 1)]);
@@ -999,7 +1028,7 @@ namespace
         uint32 created = NowEpoch();
         uint32 expires = created + _config.ChestLifetimeMinutes * 60;
         // Explicit id instead of a queued INSERT followed by LAST_INSERT_ID() on another
-        // connection. The counter is seeded from the epoch in EnsureSchema, so a restart cannot
+        // connection. The counter is seeded from MAX(id) in EnsureSchema, so a restart cannot
         // collide with a row the previous process wrote.
         uint32 dbId = ++_nextChestId;
         CharacterDatabase.Execute(
@@ -1019,6 +1048,7 @@ namespace
         info.expiresAt = expires;
         info.mapId = event.mapId;
         info.zoneId = event.zoneId;
+        info.instanceId = event.instanceId;
         info.x = event.x;
         info.y = event.y;
         info.beaconGuid = beaconGuid;
@@ -1034,15 +1064,18 @@ namespace
                 return;
             event = std::move(*_event);
             _event.reset();
+            _eventActive.store(false, std::memory_order_release);
             _pendingStop = false;
             _pendingComplete.reset();
+            RefreshMapWorkLocked();
             _cooldownUntilMs = NowMs() + _config.CooldownMinutes * 60 * 1000;
         }
 
         if (!won)
         {
             DespawnWave(event);
-            BroadcastZone(event.zoneId, Acore::StringFormat("1\tend\ttimeout\t0\t0\t{}", _config.Announce ? 1 : 0));
+            BroadcastEvent(event.mapId, event.instanceId, event.zoneId,
+                           Acore::StringFormat("1\tend\ttimeout\t0\t0\t{}", _config.Announce ? 1 : 0));
             LOG_INFO("module", "mod-faction-invasion: wave {} in zone {} timed out with {} mobs alive",
                      event.id, event.zoneId, event.alive.size());
             return;
@@ -1065,7 +1098,8 @@ namespace
         {
             LOG_ERROR("module", "mod-faction-invasion: could not summon chest {} for wave {} in map {}",
                       _config.ChestEntry, event.id, event.mapId);
-            BroadcastZone(event.zoneId, Acore::StringFormat("1\tend\twin\t0\t0\t{}", _config.Announce ? 1 : 0));
+            BroadcastEvent(event.mapId, event.instanceId, event.zoneId,
+                           Acore::StringFormat("1\tend\twin\t0\t0\t{}", _config.Announce ? 1 : 0));
             return;
         }
 
@@ -1078,9 +1112,10 @@ namespace
         ChestInfo info;
         PersistChest(chest, event, winner, chestCopper, beacon, info);
 
-        BroadcastZone(event.zoneId, Acore::StringFormat("1\tend\twin\t{}\t{}\t{}", 0, chestCopper,
-                                                       _config.Announce ? 1 : 0));
-        BroadcastZone(event.zoneId, ChestBody(info));
+        BroadcastEvent(event.mapId, event.instanceId, event.zoneId,
+                       Acore::StringFormat("1\tend\twin\t{}\t{}\t{}", 0, chestCopper,
+                                           _config.Announce ? 1 : 0));
+        BroadcastEvent(event.mapId, event.instanceId, event.zoneId, ChestBody(info));
         LOG_INFO("module",
                  "mod-faction-invasion: wave {} won; chest {} for player {} ({} kills, {} contributors, {} copper)",
                  event.id, chest->GetGUID().ToString(), winner,
@@ -1116,7 +1151,7 @@ namespace
 
         uint8 total = uint8(urand(kMobMin, kMobMax));
         uint8 elites = uint8(urand(0, std::min<uint32>(kMaxElites, total / 5)));
-        uint8 difficulty = uint8(1 + (elites >= 1 ? 1 : 0) + (elites >= 2 ? 1 : 0));
+        uint8 difficulty = DifficultyForElites(elites);
 
         Map* map = trigger->GetMap();
         float centerX = area.x;
@@ -1156,16 +1191,24 @@ namespace
         {
             std::lock_guard<std::mutex> guard(_mutex);
             _event = std::move(event);
+            _activeMapId.store(_event->mapId, std::memory_order_relaxed);
+            _activeInstanceId.store(_event->instanceId, std::memory_order_relaxed);
+            _eventActive.store(true, std::memory_order_release);
         }
 
         Event& active = *_event;
         uint32 durationMs = _config.DurationMinutes * 60 * 1000;
         uint32 spawned = 0;
+        uint8 spawnedElites = 0;
+        std::vector<std::pair<uint32, uint32>> creatureChoices;
+        creatureChoices.reserve(choices.size());
+        for (uint32 idx = 0; idx < choices.size(); ++idx)
+            creatureChoices.emplace_back(idx, choices[idx]->weight);
 
         for (uint8 i = 0; i < total; ++i)
         {
             bool elite = i < elites;
-            CreatureRow const& row = *choices[urand(0, choices.size() - 1)];
+            CreatureRow const& row = *choices[WeightedPick(creatureChoices)];
             uint32 entry = elite && row.eliteEntry ? row.eliteEntry : row.baseEntry;
 
             float angle = 6.28318530718f * float(i) / float(total) + frand(-0.12f, 0.12f);
@@ -1207,12 +1250,16 @@ namespace
                 active.tags[raw] = MobTag{active.bracket, active.difficulty, elite};
             }
             ++spawned;
+            if (elite)
+                ++spawnedElites;
         }
 
         if (!spawned)
         {
             std::lock_guard<std::mutex> guard(_mutex);
             _event.reset();
+            _eventActive.store(false, std::memory_order_release);
+            RefreshMapWorkLocked();
             message = "no mob could be spawned";
             return false;
         }
@@ -1246,7 +1293,13 @@ namespace
             std::lock_guard<std::mutex> guard(_mutex);
             active.spawning = false;
             active.totalMobs = uint8(spawned);
-            active.totalElites = uint8(std::min<uint32>(elites, spawned));
+            active.totalElites = spawnedElites;
+            active.difficulty = DifficultyForElites(spawnedElites);
+            for (auto& [raw, tag] : active.tags)
+            {
+                (void)raw;
+                tag.difficulty = active.difficulty;
+            }
             allDead = active.alive.empty();
         }
 
@@ -1257,7 +1310,7 @@ namespace
             return true;
         }
 
-        BroadcastZone(active.zoneId, StartBody(active));
+        BroadcastEvent(active.mapId, active.instanceId, active.zoneId, StartBody(active));
 
         LOG_INFO("module",
                  "mod-faction-invasion: wave {} started in {} (zone {}, map {}) theme={} mobs={} elites={} difficulty={} level={}",
@@ -1294,14 +1347,14 @@ namespace FactionInvasion
     void LoadConfig()
     {
         _config.Enable = sConfigMgr->GetOption<bool>("FactionInvasion.Enable", true);
-        _config.CheckIntervalSec = sConfigMgr->GetOption<uint32>("FactionInvasion.CheckIntervalSec", 60);
-        _config.MinPlayers = sConfigMgr->GetOption<uint32>("FactionInvasion.MinPlayers", 1);
-        _config.ChancePercent = sConfigMgr->GetOption<uint32>("FactionInvasion.ChancePercent", 5);
+        _config.CheckIntervalSec = std::max<uint32>(1, sConfigMgr->GetOption<uint32>("FactionInvasion.CheckIntervalSec", 60));
+        _config.MinPlayers = std::max<uint32>(1, sConfigMgr->GetOption<uint32>("FactionInvasion.MinPlayers", 1));
+        _config.ChancePercent = std::min<uint32>(100, sConfigMgr->GetOption<uint32>("FactionInvasion.ChancePercent", 5));
         _config.CooldownMinutes = sConfigMgr->GetOption<uint32>("FactionInvasion.CooldownMinutes", 15);
-        _config.DurationMinutes = sConfigMgr->GetOption<uint32>("FactionInvasion.DurationMinutes", 10);
+        _config.DurationMinutes = std::max<uint32>(1, sConfigMgr->GetOption<uint32>("FactionInvasion.DurationMinutes", 10));
         _config.ChestEntry = sConfigMgr->GetOption<uint32>("FactionInvasion.ChestEntry", 5000100);
         _config.GroundCarrierEntry = sConfigMgr->GetOption<uint32>("FactionInvasion.GroundCarrierEntry", 15214);
-        _config.ChestLifetimeMinutes = sConfigMgr->GetOption<uint32>("FactionInvasion.ChestLifetimeMinutes", 30);
+        _config.ChestLifetimeMinutes = std::max<uint32>(1, sConfigMgr->GetOption<uint32>("FactionInvasion.ChestLifetimeMinutes", 30));
         _config.WinnerGraceMinutes = sConfigMgr->GetOption<uint32>("FactionInvasion.WinnerGraceMinutes", 10);
         _config.Announce = sConfigMgr->GetOption<bool>("FactionInvasion.Announce", true);
         _config.Debug = sConfigMgr->GetOption<bool>("FactionInvasion.Debug", false);
@@ -1480,8 +1533,7 @@ namespace FactionInvasion
 
     void EnsureSchema()
     {
-        _nextChestId.store(NowEpoch());
-        CharacterDatabase.Execute(
+        CharacterDatabase.DirectExecute(
             "CREATE TABLE IF NOT EXISTS `faction_invasion_chest` ("
             "`id` INT UNSIGNED NOT NULL AUTO_INCREMENT,"
             "`winner_guid` INT UNSIGNED NOT NULL,"
@@ -1500,6 +1552,15 @@ namespace FactionInvasion
             "PRIMARY KEY (`id`),"
             "KEY `map_expiry` (`map_id`,`expires_ts`)"
             ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+        uint32 nextId = 0;
+        if (QueryResult result = CharacterDatabase.Query(
+                "SELECT COALESCE(MAX(`id`), 0) FROM `faction_invasion_chest`"))
+        {
+            Field* fields = result->Fetch();
+            nextId = fields[0].Get<uint32>();
+        }
+        _nextChestId.store(nextId);
     }
 
     void OnCreatureCalculateStatScale(Creature* creature, CreatureStatScale& scale)
@@ -1573,7 +1634,7 @@ namespace FactionInvasion
                 Player* player;
                 Area const* area;
             };
-            std::vector<Candidate> candidates;
+            std::map<std::tuple<uint32, int32, uint32>, std::vector<Candidate>> groups;
             for (auto const& [accountId, session] : sWorldSessionMgr->GetAllSessions())
             {
                 (void)accountId;
@@ -1582,23 +1643,34 @@ namespace FactionInvasion
                     continue;
                 if (Area const* candidateArea = PickArea(candidate->GetZoneId(), candidate->GetMapId(),
                                                          uint8(candidate->GetLevel())))
-                    candidates.push_back({candidate, candidateArea});
+                    groups[{candidate->GetMapId(), candidate->GetInstanceId(), candidate->GetZoneId()}]
+                        .push_back({candidate, candidateArea});
             }
 
-            if (candidates.empty())
+            if (groups.empty())
             {
                 message = "no player is in a supported zone";
                 return false;
             }
 
-            if (candidates.size() < _config.MinPlayers)
+            std::vector<Candidate> eligible;
+            uint32 bestGroup = 0;
+            for (auto const& [key, group] : groups)
             {
-                message = Acore::StringFormat("not enough players in a supported zone ({}/{})",
-                                              candidates.size(), _config.MinPlayers);
+                (void)key;
+                bestGroup = std::max<uint32>(bestGroup, uint32(group.size()));
+                if (group.size() >= _config.MinPlayers)
+                    eligible.insert(eligible.end(), group.begin(), group.end());
+            }
+
+            if (eligible.empty())
+            {
+                message = Acore::StringFormat("not enough players in one supported zone ({}/{})",
+                                              bestGroup, _config.MinPlayers);
                 return false;
             }
 
-            Candidate const& chosen = candidates[urand(0, candidates.size() - 1)];
+            Candidate const& chosen = eligible[urand(0, eligible.size() - 1)];
             trigger = chosen.player;
             area = chosen.area;
         }
@@ -1620,6 +1692,7 @@ namespace FactionInvasion
             }
             _pendingStart = PendingStart{trigger->GetGUID().GetCounter(), area->zoneId,
                                          area->mapId, trigger->GetInstanceId(), NowMs()};
+            RefreshMapWorkLocked();
         }
 
         message = Acore::StringFormat("invasion is starting in {}", area->name);
@@ -1629,6 +1702,12 @@ namespace FactionInvasion
     void OnMapUpdate(Map* map, uint32 /*diff*/)
     {
         if (!map)
+            return;
+
+        bool const activeHere = _eventActive.load(std::memory_order_acquire) &&
+                                _activeMapId.load(std::memory_order_relaxed) == map->GetId() &&
+                                _activeInstanceId.load(std::memory_order_relaxed) == map->GetInstanceId();
+        if (!_hasMapWork.load(std::memory_order_acquire) && !activeHere)
             return;
 
         std::optional<PendingStart> start;
@@ -1678,6 +1757,7 @@ namespace FactionInvasion
                 else
                     ++it;
             }
+            RefreshMapWorkLocked();
         }
 
         for (uint64 raw : expired)
@@ -1747,6 +1827,7 @@ namespace FactionInvasion
             if (_pendingStart && !_event)
             {
                 _pendingStart.reset();
+                RefreshMapWorkLocked();
                 message = "invasion start cancelled";
                 return true;
             }
@@ -1756,6 +1837,7 @@ namespace FactionInvasion
                 return false;
             }
             _pendingStop = true;
+            RefreshMapWorkLocked();
         }
 
         message = "invasion stop requested";
@@ -1777,6 +1859,7 @@ namespace FactionInvasion
                 return false;
             }
             _pendingComplete = player ? player->GetGUID().GetCounter() : 0;
+            RefreshMapWorkLocked();
         }
 
         message = "invasion completion requested";
@@ -1841,7 +1924,10 @@ namespace FactionInvasion
             if (_pendingStop)
             {
                 if (!_event)
+                {
                     _pendingStop = false;
+                    RefreshMapWorkLocked();
+                }
                 return;
             }
             if (_pendingStart)
@@ -1851,11 +1937,15 @@ namespace FactionInvasion
                 if (now - _pendingStart->requestedMs < 5000)
                     return;
                 _pendingStart.reset();
+                RefreshMapWorkLocked();
             }
             if (_event)
             {
                 if (now >= _event->endsMs)
+                {
                     _pendingStop = true;
+                    RefreshMapWorkLocked();
+                }
                 return;
             }
         }
@@ -1985,7 +2075,10 @@ namespace FactionInvasion
                 }
             }
             if (!queued)
+            {
                 _expiredChests.emplace_back(player->GetMapId(), source.GetRawValue());
+                RefreshMapWorkLocked();
+            }
             return true;
         }
 
@@ -2086,6 +2179,7 @@ namespace FactionInvasion
             info.zoneId = map->GetZoneId(PHASEMASK_NORMAL, x, y, z);
             if (!info.zoneId)
                 info.zoneId = player->GetZoneId();
+            info.instanceId = player->GetInstanceId();
             info.x = x;
             info.y = y;
 
@@ -2179,6 +2273,7 @@ namespace FactionInvasion
                     if (chest.dbId == id)
                     {
                         _expiredChests.emplace_back(mapId, raw);
+                        RefreshMapWorkLocked();
                         break;
                     }
                 }
