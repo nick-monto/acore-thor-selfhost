@@ -9,7 +9,8 @@
  *
  * A hunter that dies is handled by mod-survivor (which leaves its gear in a
  * no-mail container); the next map update logs the bot out, drops any pending
- * survivor re-gear entry, and deletes the disposable character.
+ * survivor re-gear entry, and deletes the disposable character. When a hunter
+ * kills its target it performs a short victory emote before that cleanup.
  *
  * Defeated hunters may be stored as veteran profiles tied to the target
  * character. A stored veteran is recreated on a later hunt for that target

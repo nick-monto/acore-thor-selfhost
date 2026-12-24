@@ -87,6 +87,13 @@ namespace
     constexpr uint32 kPendingLoginTimeoutSec = 60;
     constexpr uint32 kPendingLoginGraceSec = 120;
     constexpr uint32 kPursuitStopDistance = 4;
+    constexpr float kHunterSpawnMinDistance = 200.0f;
+    constexpr float kHunterSpawnMaxDistance = 260.0f;
+    constexpr float kPi = 3.14159265358979323846f;
+    constexpr uint32 kCelebrationSitSteps = 6;
+    constexpr uint32 kCelebrationStepMs = 700;
+    constexpr uint32 kCelebrationOneShotMs = 3000;
+    constexpr uint32 kCelebrationCleanupGraceMs = 500;
 
     HunterKiller::Config _config;
 
@@ -119,6 +126,14 @@ namespace
         int32 allowableRace = -1;
     };
 
+    enum class HunterCelebration : uint8
+    {
+        Spit = 0,
+        Fart,
+        SitStand,
+        Salute,
+    };
+
     struct HunterState
     {
         uint32 targetGuidLow = 0;
@@ -134,6 +149,11 @@ namespace
         bool cleanupQueued = false;
         bool cleanupReady = false;
         bool veteran = false;
+        bool celebrating = false;
+        uint8 celebrateKind = 0;
+        uint8 celebrateStep = 0;
+        uint32 celebrateNextStepMs = 0;
+        uint32 celebrateUntilMs = 0;
         uint8 veteranRank = 0;
         uint32 gearScore = 0;
     };
@@ -165,6 +185,78 @@ namespace
     uint32 NowSeconds()
     {
         return uint32(GameTime::GetGameTime().count());
+    }
+
+    // The persistent PvP toggle is what survives a teleport/zone update. Without
+    // PLAYER_FLAGS_IN_PVP, the core clears the PvP byte in friendly territory
+    // when the teleport acknowledgement arrives, leaving the hunter neutral.
+    void EnsureHunterPvP(Player* player)
+    {
+        if (!player)
+            return;
+
+        bool const hadPersistentFlag = player->HasPlayerFlag(PLAYER_FLAGS_IN_PVP);
+        if (!hadPersistentFlag)
+            player->SetPlayerFlag(PLAYER_FLAGS_IN_PVP);
+        if (!hadPersistentFlag || !player->IsPvP())
+            player->UpdatePvP(true, true);
+    }
+
+    uint32 TextEmoteAnimation(uint32 textEmoteId, uint32 fallback)
+    {
+        EmotesTextEntry const* entry = sEmotesTextStore.LookupEntry(textEmoteId);
+        if (entry && entry->textid && sEmotesStore.LookupEntry(entry->textid))
+            return entry->textid;
+        return fallback;
+    }
+
+    void PlayHunterCelebrationStep(Player* bot, HunterState const& hunter)
+    {
+        if (!bot)
+            return;
+
+        switch (static_cast<HunterCelebration>(hunter.celebrateKind))
+        {
+            case HunterCelebration::Spit:
+                bot->HandleEmoteCommand(TextEmoteAnimation(TEXT_EMOTE_SPIT, EMOTE_ONESHOT_RUDE));
+                break;
+            case HunterCelebration::Fart:
+                bot->HandleEmoteCommand(TextEmoteAnimation(TEXT_EMOTE_FART, EMOTE_ONESHOT_LAUGH));
+                break;
+            case HunterCelebration::SitStand:
+                bot->SetStandState(hunter.celebrateStep % 2 == 0
+                    ? UNIT_STAND_STATE_SIT
+                    : UNIT_STAND_STATE_STAND);
+                break;
+            case HunterCelebration::Salute:
+                bot->HandleEmoteCommand(EMOTE_ONESHOT_SALUTE);
+                break;
+        }
+    }
+
+    void StartHunterCelebrationLocked(HuntState& hunt, uint32 nowMs)
+    {
+        hunt.ended = true;
+        for (uint32 hunterGuidLow : hunt.hunters)
+        {
+            auto it = _hunters.find(hunterGuidLow);
+            if (it == _hunters.end())
+                continue;
+
+            HunterState& hunter = it->second;
+            if (hunter.dead || !hunter.built || !hunter.teleported || hunter.celebrating)
+                continue;
+
+            HunterCelebration const kind = static_cast<HunterCelebration>(urand(0, 3));
+            hunter.celebrating = true;
+            hunter.celebrateKind = uint8(kind);
+            hunter.celebrateStep = 0;
+            hunter.celebrateNextStepMs = nowMs;
+            hunter.celebrateUntilMs = nowMs + (kind == HunterCelebration::SitStand
+                ? kCelebrationSitSteps * kCelebrationStepMs + kCelebrationStepMs
+                : kCelebrationOneShotMs);
+            hunter.cleanupNotBeforeMs = hunter.celebrateUntilMs;
+        }
     }
 
     void WaitForCharacterDatabase(uint32 seconds)
@@ -268,10 +360,12 @@ namespace
         float const targetY = target->GetPositionY();
         float const targetZ = target->GetPositionZ();
 
-        for (uint32 attempt = 0; attempt < 32; ++attempt)
+        for (uint32 attempt = 0; attempt < 96; ++attempt)
         {
-            float const angle = frand(0.0f, 6.28318530718f);
-            float const distance = frand(18.0f, 32.0f);
+            // Spawn in any direction around the player, far enough away that the
+            // hunter has to close the distance and the approach builds tension.
+            float const angle = frand(0.0f, 2.0f * kPi);
+            float const distance = frand(kHunterSpawnMinDistance, kHunterSpawnMaxDistance);
             float const candidateX = targetX + std::cos(angle) * distance;
             float const candidateY = targetY + std::sin(angle) * distance;
 
@@ -899,7 +993,7 @@ namespace
             botAI->ChangeStrategy("+pvp", BOT_STATE_NON_COMBAT);
         }
 
-        bot->UpdatePvP(true, true);
+        EnsureHunterPvP(bot);
         bot->StopMoving();
         bot->SetFullHealth();
         if (bot->GetMaxPower(POWER_MANA) > 0)
@@ -983,11 +1077,82 @@ namespace
         }
     }
 
-    void MarkHuntEnded(uint32 targetGuidLow)
+    void ProcessHunterCelebration(uint32 hunterGuidLow)
+    {
+        HunterState state;
+        {
+            std::lock_guard<std::recursive_mutex> guard(_mutex);
+            auto it = _hunters.find(hunterGuidLow);
+            if (it == _hunters.end() || !it->second.celebrating)
+                return;
+            state = it->second;
+        }
+
+        Player* bot = ObjectAccessor::FindConnectedPlayer(
+            ObjectGuid::Create<HighGuid::Player>(hunterGuidLow));
+        uint32 const nowMs = getMSTime();
+        bool const sitStand = static_cast<HunterCelebration>(state.celebrateKind) ==
+            HunterCelebration::SitStand;
+        bool const finished = !bot || !bot->IsInWorld() || bot->isDead() || bot->IsBeingTeleported() ||
+            nowMs >= state.celebrateUntilMs ||
+            (sitStand && state.celebrateStep >= kCelebrationSitSteps);
+        if (finished)
+        {
+            if (bot && bot->IsInWorld() && !bot->isDead())
+            {
+                bot->SetStandState(UNIT_STAND_STATE_STAND);
+                bot->ClearEmoteState();
+            }
+
+            std::lock_guard<std::recursive_mutex> guard(_mutex);
+            auto it = _hunters.find(hunterGuidLow);
+            if (it != _hunters.end() && it->second.celebrating)
+            {
+                it->second.celebrating = false;
+                it->second.cleanupNotBeforeMs = nowMs + kCelebrationCleanupGraceMs;
+                it->second.cleanupReady = true;
+            }
+            return;
+        }
+
+        // One-shot emotes play once and then wait out their animation.
+        if (!sitStand && state.celebrateStep > 0)
+            return;
+        if (nowMs < state.celebrateNextStepMs)
+            return;
+
+        if (state.celebrateStep == 0)
+        {
+            bot->AttackStop();
+            bot->StopMoving();
+            Player* target = ObjectAccessor::FindConnectedPlayer(
+                ObjectGuid::Create<HighGuid::Player>(state.targetGuidLow));
+            if (target && target->IsInWorld())
+                bot->SetFacingToObject(target);
+        }
+
+        bot->StopMoving();
+        PlayHunterCelebrationStep(bot, state);
+
+        std::lock_guard<std::recursive_mutex> guard(_mutex);
+        auto it = _hunters.find(hunterGuidLow);
+        if (it != _hunters.end() && it->second.celebrating)
+        {
+            it->second.celebrateStep = uint8(state.celebrateStep + 1);
+            it->second.celebrateNextStepMs = nowMs + kCelebrationStepMs;
+        }
+    }
+
+    void MarkHuntEnded(uint32 targetGuidLow, bool targetDied = false)
     {
         std::lock_guard<std::recursive_mutex> guard(_mutex);
         auto it = _hunts.find(targetGuidLow);
-        if (it != _hunts.end())
+        if (it == _hunts.end() || it->second.ended)
+            return;
+
+        if (targetDied)
+            StartHunterCelebrationLocked(it->second, getMSTime());
+        else
             it->second.ended = true;
     }
 
@@ -1005,6 +1170,7 @@ namespace
 
         std::vector<PendingBuild> builds;
         std::vector<uint32> teleports;
+        std::vector<uint32> celebrations;
         std::vector<uint32> cleanup;
         uint32 const now = NowSeconds();
 
@@ -1016,32 +1182,51 @@ namespace
                 (void)targetGuidLow;
                 Player* target = ObjectAccessor::FindConnectedPlayer(
                     ObjectGuid::Create<HighGuid::Player>(hunt.targetGuidLow));
+                bool const targetDied = target && target->IsInWorld() && target->isDead();
                 bool end = hunt.ended || now >= hunt.expiresSec;
-                if (!target || !target->IsInWorld() || target->isDead() ||
+                if (!target || !target->IsInWorld() || targetDied ||
                     target->GetMapId() != hunt.mapId || target->GetInstanceId() != hunt.instanceId ||
                     sPlayerbotAIConfig.IsPvpProhibited(target->GetZoneId(), target->GetAreaId()))
                     end = true;
 
                 if (end)
                 {
-                    hunt.ended = true;
+                    if (!hunt.ended)
+                    {
+                        if (targetDied)
+                            StartHunterCelebrationLocked(hunt, getMSTime());
+                        else
+                            hunt.ended = true;
+                    }
+
                     for (uint32 hunterGuidLow : hunt.hunters)
                     {
                         auto it = _hunters.find(hunterGuidLow);
-                        if (it != _hunters.end())
+                        if (it == _hunters.end())
+                            continue;
+
+                        if (it->second.celebrating)
                         {
-                            bool const wasDead = it->second.dead;
-                            it->second.dead = true;
                             it->second.cleanupQueued = true;
-                            if (!wasDead)
-                                it->second.cleanupReady = true;
+                            it->second.cleanupReady = false;
+                            if (it->second.cleanupNotBeforeMs < it->second.celebrateUntilMs)
+                                it->second.cleanupNotBeforeMs = it->second.celebrateUntilMs;
+                            continue;
                         }
+
+                        bool const wasDead = it->second.dead;
+                        it->second.dead = true;
+                        it->second.cleanupQueued = true;
+                        if (!wasDead)
+                            it->second.cleanupReady = true;
                     }
                 }
             }
 
             for (auto& [hunterGuidLow, hunter] : _hunters)
             {
+                if (hunter.celebrating)
+                    celebrations.push_back(hunterGuidLow);
                 if (hunter.cleanupQueued || hunter.dead)
                 {
                     cleanup.push_back(hunterGuidLow);
@@ -1137,7 +1322,7 @@ namespace
 
             if (bot->GetMapId() == target->GetMapId() && bot->GetInstanceId() == target->GetInstanceId())
             {
-                bot->UpdatePvP(true, true);
+                EnsureHunterPvP(bot);
                 std::lock_guard<std::recursive_mutex> guard(_mutex);
                 auto it = _hunters.find(hunterGuidLow);
                 if (it != _hunters.end())
@@ -1155,9 +1340,10 @@ namespace
             if (!map || !FindHunterSpawnPoint(map, target, x, y, z))
                 continue;
 
+            EnsureHunterPvP(bot);
             if (bot->TeleportTo(target->GetMapId(), x, y, z, frand(0.0f, 6.28318530718f)))
             {
-                bot->UpdatePvP(true, true);
+                EnsureHunterPvP(bot);
                 std::lock_guard<std::recursive_mutex> guard(_mutex);
                 auto it = _hunters.find(hunterGuidLow);
                 if (it != _hunters.end())
@@ -1167,6 +1353,9 @@ namespace
                 }
             }
         }
+
+        for (uint32 hunterGuidLow : celebrations)
+            ProcessHunterCelebration(hunterGuidLow);
 
         for (uint32 hunterGuidLow : cleanup)
             CleanupHunter(hunterGuidLow);
@@ -1685,11 +1874,12 @@ namespace HunterKiller
         {
             Player* target = ObjectAccessor::FindConnectedPlayer(
                 ObjectGuid::Create<HighGuid::Player>(snapshot.targetGuidLow));
-            if (!target || !target->IsInWorld() || target->isDead() ||
+            bool const targetDied = target && target->IsInWorld() && target->isDead();
+            if (!target || !target->IsInWorld() || targetDied ||
                 target->GetMapId() != snapshot.mapId || target->GetInstanceId() != snapshot.instanceId ||
                 sPlayerbotAIConfig.IsPvpProhibited(target->GetZoneId(), target->GetAreaId()))
             {
-                MarkHuntEnded(snapshot.targetGuidLow);
+                MarkHuntEnded(snapshot.targetGuidLow, targetDied);
                 continue;
             }
 
@@ -1714,6 +1904,8 @@ namespace HunterKiller
                     ObjectGuid::Create<HighGuid::Player>(hunterGuidLow));
                 if (!bot || !bot->IsInWorld() || bot->IsBeingTeleported() || bot->isDead())
                     continue;
+
+                EnsureHunterPvP(bot);
 
                 // Teleports and cleanup belong to the world thread. This map
                 // thread only chases a bot already standing on the target's map
@@ -1771,8 +1963,8 @@ namespace HunterKiller
             else
             {
                 auto huntIt = _hunts.find(guidLow);
-                if (huntIt != _hunts.end())
-                    huntIt->second.ended = true;
+                if (huntIt != _hunts.end() && !huntIt->second.ended)
+                    StartHunterCelebrationLocked(huntIt->second, getMSTime());
             }
         }
 
