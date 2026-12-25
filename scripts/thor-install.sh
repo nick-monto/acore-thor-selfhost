@@ -48,8 +48,8 @@
 #   --github-token TOKEN    token for a private repository (or set THOR_GH_TOKEN); also used
 #                           to fetch the server artifact and the script itself when private
 #   --data-zip URL|PATH|none  client data (dbc/maps/vmaps/mmaps)
-#   --client-data [DIR]     the client's Data directory, where the loot-bag Item.dbc patch archive is
-#                           written (default: the installer asks for the client folder when it starts;
+#   --client-data [DIR]     the client's Data directory, where the custom-item Item.dbc patch archive
+#                           is written (default: the installer asks for the client folder when it starts;
 #                           "none" skips that half, and the answer is remembered). With no value it
 #                           asks again - the same numbered list - and records the answer.
 #   --boot-timeout SECS     first-boot wait for "World initialized" (default 1800)
@@ -62,7 +62,7 @@
 #
 set -euo pipefail
 
-SCRIPT_VERSION="2"
+SCRIPT_VERSION="3"
 CORE_REPO="https://github.com/mod-playerbots/azerothcore-wotlk"
 CORE_COMMIT="8a4e76eac8c4ccebf547113afe7b51d6c3e91641"
 PB_REPO="https://github.com/mod-playerbots/mod-playerbots"
@@ -927,13 +927,14 @@ host_packages() {
     ok "installed ${missing[*]}"
 }
 
-# ---------------------------------------------------------------- loot-bag items in Item.dbc
+# ---------------------------------------------------------------- custom items in Item.dbc
 #
-# The loot bags are custom item entries (91000-91063), and a 3.3.5a client draws an inventory item
-# from its own Item.dbc: with no record there the bag shows the red question mark once it is in the
-# player's bags, even though the loot window draws it from the packet. Two halves close that:
+# Loot bags, runes and dungeon-map items are custom item entries, and a 3.3.5a client draws an
+# inventory item from its own Item.dbc: with no record there the item shows the red question mark
+# once it is in the player's bags, even though the loot window draws it from the packet. Two halves
+# close that:
 #
-#   * the server's data/dbc/Item.dbc gets the bag and rune records, so sItemStore agrees with item_template and
+#   * the server's data/dbc/Item.dbc gets the custom item records, so sItemStore agrees with item_template and
 #     the DBC attribute checks run instead of the debug line "does not exist in item.dbc!";
 #   * the client gets the same file inside a patch archive - the half that fixes the icon.
 #
@@ -941,7 +942,7 @@ host_packages() {
 # because this script is downloaded on its own, and it is run from Termux rather than from inside the
 # rootfs: the guest has no python, and the client's Data directory is only visible out here.
 
-ITEM_DBC_TOOLS_REL=".thor-state/scripts"   # under $ROOT: item-dbc/ and loot-bags/ side by side
+ITEM_DBC_TOOLS_REL=".thor-state/scripts"   # under $ROOT: item-dbc/, loot-bags/, lib/, runewords/, sql/ and modules/
 
 item_dbc_python() {   # the interpreter that runs the tools, or nothing
     if have python3; then printf 'python3\n'; elif have python; then printf 'python\n'; fi
@@ -1111,10 +1112,11 @@ fetch_item_dbc_tools() {   # fetch_item_dbc_tools DIR - refresh the python files
     local base="$1" rel dest rc pass stale
     resolve_self_ref
     # The list is the tool plus what it loads by path: the bag generator patch_item_dbc imports for
-    # the bag records, scripts/lib's DBC container, and the committed rune SQL the same tool reads
-    # for the runes' records. The rune generator rides the list too, because regenerating that SQL
-    # is a host-side step and the pinned checkout it needs is not on the device. A missing lib or
-    # SQL breaks the patch, so they are fetched here rather than only by the item-dbc stage.
+    # the bag records, scripts/lib's DBC container, the committed rune SQL the same tool reads for
+    # the runes' records, and the dungeon-map item SQL it reads for the map records. The rune
+    # generator rides the list too, because regenerating that SQL is a host-side step and the
+    # pinned checkout it needs is not on the device. A missing lib or SQL breaks the patch, so they
+    # are fetched here rather than only by the item-dbc stage.
     local files="scripts/item-dbc/patch_item_dbc.py scripts/loot-bags/gen_loot_bags.py scripts/lib/dbc_mpq.py scripts/runewords/gen_runewords.py sql/custom/db_world/runewords_10_items.sql modules/mod-dungeon-maps/data/sql/world/base/dungeon_maps_30_items.sql"
     if [ "$CHECK" = 1 ]; then
         note "fetch $files from $SELF_REPO@$SELF_REF into $base"
@@ -1171,21 +1173,21 @@ apply_item_dbc_patch() {   # the server's Item.dbc, then the client's, if a clie
     local tools="$base/item-dbc/patch_item_dbc.py"
     local dbc="$ROOTFS$ROOT/data/dbc/Item.dbc"
     local out="$ROOTFS$ROOT/.thor-state/item-dbc" py data rc=0
-    step "Loot-bag items in Item.dbc"
+    step "Custom items in Item.dbc"
     if [ ! -f "$dbc" ]; then
         if [ "$CHECK" = 1 ]; then
-            note "add the bag and rune records to $ROOT/data/dbc/Item.dbc once the client data is installed"
+            note "add the custom item records to $ROOT/data/dbc/Item.dbc once the client data is installed"
         else
-            warn "no $ROOT/data/dbc/Item.dbc yet, so the bag records were not added (install the client data first)"
+            warn "no $ROOT/data/dbc/Item.dbc yet, so the custom item records were not added (install the client data first)"
         fi
         return 0
     fi
     py="$(item_dbc_python)"
     if [ -z "$py" ]; then
         if [ "$CHECK" = 1 ]; then
-            note "pkg install python, then add the bag and rune records to $ROOT/data/dbc/Item.dbc"
+            note "pkg install python, then add the custom item records to $ROOT/data/dbc/Item.dbc"
         else
-            warn "python is missing, so the loot-bag Item.dbc patch is skipped: pkg install python, then re-run --repair"
+            warn "python is missing, so the Item.dbc patch is skipped: pkg install python, then re-run --repair"
         fi
         return 0
     fi
@@ -1196,7 +1198,7 @@ apply_item_dbc_patch() {   # the server's Item.dbc, then the client's, if a clie
         return 0
     fi
     if ! fetch_item_dbc_tools "$base"; then
-        warn "the Item.dbc tools are missing, so the bags keep the red question mark"
+        warn "the Item.dbc tools are missing, so custom items keep the red question mark"
         return 0
     fi
 
@@ -1212,10 +1214,10 @@ apply_item_dbc_patch() {   # the server's Item.dbc, then the client's, if a clie
     fi
     "$py" "$tools" "${args[@]}" || rc=$?
     if [ "$rc" != 0 ]; then
-        warn "the Item.dbc patch failed (exit $rc); the bags keep the red question mark until it runs"
+        warn "the Item.dbc patch failed (exit $rc); custom items keep the red question mark until it runs"
         return 0
     fi
-    ok "server Item.dbc: the bag and rune records are in $ROOT/data/dbc/Item.dbc"
+    ok "server Item.dbc: the custom item records are in $ROOT/data/dbc/Item.dbc"
 
     if [ -z "$data" ]; then
         warn "no client folder was chosen, so the client half was not written: pass --client-data DIR, or re-run --repair to be asked"
@@ -1246,9 +1248,9 @@ item_dbc_status() {   # the status line: is the server's copy patched, and will 
         return 0
     fi
     if [ -f "$staged" ] && cmp -s "$dbc" "$staged"; then
-        ok "Item.dbc: the server's copy carries the bag and rune records"
+        ok "Item.dbc: the server's copy carries the custom item records"
     else
-        bad "Item.dbc: the server's copy has no bag records (--repair adds them)"
+        bad "Item.dbc: the server's copy has no custom item records (--repair adds them)"
     fi
     py="$(item_dbc_python)"
     if [ -z "$py" ] || [ ! -f "$tools" ]; then
@@ -2462,7 +2464,7 @@ run_checks() {   # run_checks FIX(0|1)
             elif ! dungeon_maps_value_ok "$dm_key" "$dm_val"; then dm_bad="$dm_bad $dm_key=$dm_val"; fi
         done
         if [ -z "$dm_bad" ] && [ -z "$dm_absent" ]; then
-            ok "mod-dungeon-maps.conf: Enable=$(conf_get "$dm" DungeonMaps.Enable) ReturnItem=$(conf_get "$dm" DungeonMaps.ReturnItemEntry) Scaling=$(conf_get "$dm" DungeonMaps.ScalingEnable) Loot=$(conf_get "$dm" DungeonMaps.LootScalingEnable) Satchel=$(conf_get "$dm" DungeonMaps.BossSatchelEnable)"
+            ok "mod-dungeon-maps.conf: Enable=$(conf_get "$dm" DungeonMaps.Enable) ReturnItem=$(conf_get "$dm" DungeonMaps.ReturnItemEntry) Scaling=$(conf_get "$dm" DungeonMaps.ScalingEnable) Loot=$(conf_get "$dm" DungeonMaps.LootScalingEnable) Satchel=$(conf_get "$dm" DungeonMaps.BossSatchelEnable) Modifiers=$(conf_get "$dm" DungeonMaps.MapModifiersEnable)"
         else
             if [ -n "$dm_bad" ]; then bad "mod-dungeon-maps.conf: unusable value(s):$dm_bad"; fi
             if [ -n "$dm_absent" ]; then bad "mod-dungeon-maps.conf: key(s) the live file predates:$dm_absent (the artifact ships them; --repair appends the shipped defaults)"; fi
@@ -2647,11 +2649,12 @@ run_checks() {   # run_checks FIX(0|1)
     local sql_name sql_label sql_file
     # Only the families that ship. The graveyard patch was generated, reviewed and reverted
     # (docs/GRAVEYARDS-DESIGN.md), so probing for it would report a permanent failure.
-    for sql_name in loot_bags runewords travel_portals; do
+    for sql_name in loot_bags runewords travel_portals wotlkskate; do
         case "$sql_name" in
             loot_bags)      sql_label="loot-bag patch" ;;
             runewords)      sql_label="runeword patch" ;;
             travel_portals) sql_label="travel-portal patch" ;;
+            wotlkskate)     sql_label="Skate fall-protection patch" ;;
         esac
         sql_file="$(find "$SRC_DIR/data/sql/custom/db_world" -maxdepth 1 -name "${sql_name}_*.sql" -print -quit 2>/dev/null || true)"
         if [ -n "$sql_file" ]; then

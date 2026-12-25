@@ -113,12 +113,12 @@
     The 3.3.5a client folder - the World of Warcraft folder itself, the one holding
     Data\common.MPQ - or "none". Its Data folder is accepted instead of the parent, a quoted path
     is accepted as-is (Explorer's Copy as path adds the quotes), and the value is stored absolute.
-    The loot bags and the
-    runes are custom items, and a client draws an inventory item from its own Item.dbc, so this
-    folder gets a patch archive with their records and the server's data\dbc\Item.dbc gets the
-    same records. The client lives outside the install root and outside the container, so this
-    half always runs on the host, for both modes. Default: the remembered folder, or one
-    question when the install starts; the answer is kept in %USERPROFILE%\.win-wow\client-data.
+    Loot bags, runes and dungeon-map items are custom items, and a client draws an inventory item
+    from its own Item.dbc, so this folder gets a patch archive with their records and the server's
+    data\dbc\Item.dbc gets the same records. The client lives outside the install root and outside
+    the container, so this half always runs on the host, for both modes. Default: the remembered
+    folder, or one question when the install starts; the answer is kept in
+    %USERPROFILE%\.win-wow\client-data.
 
 .PARAMETER BootTimeout
     Seconds the first boot may take to report that the world is up (default 1800): the
@@ -214,7 +214,7 @@ $ErrorActionPreference = 'Stop'
 
 # ---------------------------------------------------------------- constants
 
-$ScriptVersion = '1'
+$ScriptVersion = '2'
 $RootDefault = 'C:\acore'
 $ReleaseUrlDefault = 'https://github.com/nick-monto/acore-thor-selfhost/releases/download/server-build-win64/acore-server-win64.zip'
 $DataUrl = 'https://github.com/wowgaming/client-data/releases/download/v20.0/data.zip'
@@ -336,6 +336,7 @@ $DungeonMapsConfDefaults = @(
     'DungeonMaps.LootScalingEnable=1'
     'DungeonMaps.BossSatchelEnable=1'
     'DungeonMaps.QualityEffectsEnable=1'
+    'DungeonMaps.MapModifiersEnable=1'
     'DungeonMaps.MapDropEnable=1'
     'DungeonMaps.MapDropNormalChance=0.5'
     'DungeonMaps.MapDropEliteChance=2.0'
@@ -1400,7 +1401,7 @@ function Test-DungeonMapsValueOk {
     if ($Value -notmatch '^[0-9]+$') { return $false }
     $n = [int64]$Value
     switch -CaseSensitive ($Key) {
-        { $_ -in @('DungeonMaps.Enable', 'DungeonMaps.Debug', 'DungeonMaps.ScalingEnable', 'DungeonMaps.LootScalingEnable', 'DungeonMaps.BossSatchelEnable', 'DungeonMaps.QualityEffectsEnable', 'DungeonMaps.MapDropEnable', 'DungeonMaps.CompletionRewardEnable') } {
+        { $_ -in @('DungeonMaps.Enable', 'DungeonMaps.Debug', 'DungeonMaps.ScalingEnable', 'DungeonMaps.LootScalingEnable', 'DungeonMaps.BossSatchelEnable', 'DungeonMaps.QualityEffectsEnable', 'DungeonMaps.MapModifiersEnable', 'DungeonMaps.MapDropEnable', 'DungeonMaps.CompletionRewardEnable') } {
             return ($n -eq 0 -or $n -eq 1)
         }
         { $_ -in @('DungeonMaps.ReturnItemEntry', 'DungeonMaps.ChestEntry') } {
@@ -1506,9 +1507,8 @@ function Test-FactionInvasionValueOk {
         { $_ -in @('FactionInvasion.ChestEntry', 'FactionInvasion.GroundCarrierEntry') } {
             return ($n -ge 1 -and $n -le 10000000)
         }
-        { $_ -in @('FactionInvasion.ChestLifetimeMinutes', 'FactionInvasion.WinnerGraceMinutes') } {
-            return ($n -ge 0 -and $n -le 1440)
-        }
+        'FactionInvasion.ChestLifetimeMinutes' { return ($n -ge 1 -and $n -le 1440) }
+        'FactionInvasion.WinnerGraceMinutes' { return ($n -ge 0 -and $n -le 1440) }
         default { return $false }
     }
 }
@@ -2382,10 +2382,10 @@ function Write-Configs {
         $dm = Get-ConfPair 'modules\mod-dungeon-maps'
         Set-ConfDefaults -File $dm -Check { param($k, $v) Test-DungeonMapsValueOk -Key $k -Value $v } `
             -Label 'mod-dungeon-maps.conf' -Defaults $DungeonMapsConfDefaults
-        Log ("mod-dungeon-maps.conf: Enable={0} ReturnItem={1} Scaling={2} Loot={3} Satchel={4}" -f `
+        Log ("mod-dungeon-maps.conf: Enable={0} ReturnItem={1} Scaling={2} Loot={3} Satchel={4} Modifiers={5}" -f `
             (Get-Conf $dm 'DungeonMaps.Enable'), (Get-Conf $dm 'DungeonMaps.ReturnItemEntry'), `
             (Get-Conf $dm 'DungeonMaps.ScalingEnable'), (Get-Conf $dm 'DungeonMaps.LootScalingEnable'), `
-            (Get-Conf $dm 'DungeonMaps.BossSatchelEnable'))
+            (Get-Conf $dm 'DungeonMaps.BossSatchelEnable'), (Get-Conf $dm 'DungeonMaps.MapModifiersEnable'))
     } else {
         Warn "no $moduleConf\mod-dungeon-maps.conf.dist - the artifact was built without the module, dungeon maps are unavailable"
     }
@@ -3052,9 +3052,9 @@ function Disable-FirewallRule {
 
 # ---------------------------------------------------------------- the client's Item.dbc
 #
-# The loot bags are custom items (91000-91063), and a 3.3.5a client draws an inventory item from its
-# own Item.dbc: with no record there the bag shows the red question mark once it is in the player's
-# bags, even though the loot window draws it from the packet. Two halves close that - the server's
+# Loot bags, runes and dungeon-map items are custom items, and a 3.3.5a client draws an inventory
+# item from its own Item.dbc: with no record there the item shows the red question mark once it is
+# in the player's bags, even though the loot window draws it from the packet. Two halves close that - the server's
 # data\dbc\Item.dbc, so sItemStore agrees with item_template and the DBC attribute checks run, and
 # the client's, shipped as a patch archive under its Data directory.
 #
@@ -3088,7 +3088,7 @@ function Save-ClientDataChoice {
 
 function Test-ClientDataDir {
     <# Test-ClientDataDir PATH - true when PATH is a 3.3.5a client folder. #>
-    # common.MPQ is what every 3.3.5a install has and nothing else does; the loot-bag patch goes into
+    # common.MPQ is what every 3.3.5a install has and nothing else does; the Item.dbc patch goes into
     # <client>\Data, and a folder without it is either the wrong game or the wrong directory.
     param([string]$Path)
     if (-not $Path) { return $false }
@@ -3219,10 +3219,10 @@ function Get-ItemDbcTool {
     <# Get-ItemDbcTool - fetch the Item.dbc tools at -SelfRef; '' when they cannot be fetched. #>
     # All of them, and in the repository's own layout: patch_item_dbc.py loads scripts/loot-bags/
     # gen_loot_bags.py from its parent directory (GENERATOR = HERE.parent / 'loot-bags' / ...) to get
-    # the bag ids and display ids, and reads the committed rune SQL from its grandparent
-    # (RUNEWORD_SQL = HERE.parents[1] / 'sql' / 'custom' / 'db_world' / ...) for the runes' records.
-    # Fetching only the patch script fails at run time with "FileNotFoundError: ...\loot-bags\..."
-    # or "…\sql\custom\db_world\runewords_10_items.sql is missing". The rune generator rides the
+    # the bag ids and display ids, reads the committed rune SQL from its grandparent
+    # (RUNEWORD_SQL = HERE.parents[1] / 'sql' / 'custom' / 'db_world' / ...) for the runes' records,
+    # and reads the dungeon-map item SQL from the module. Fetching only the patch script fails at run
+    # time with "FileNotFoundError: ...\loot-bags\..." or missing SQL. The rune generator rides the
     # same list because regenerating that SQL is a host-side step and the pinned core is not here.
     $dir = Join-Path $script:HostState 'tools'
     $tool = Join-Path (Join-Path $dir 'item-dbc') 'patch_item_dbc.py'
@@ -3299,14 +3299,14 @@ function Test-ServerDbc {
 }
 
 function Show-ClientPatchStatus {
-    <# Show-ClientPatchStatus - report the loot-bag client half; shared by -Status and -Docker -Status. #>
+    <# Show-ClientPatchStatus - report the custom-item client half; shared by -Status and -Docker -Status. #>
     # Reported, not fixed: the client folder is the player's, so the only automatic fix is -Repair,
     # which runs Install-ItemDbcPatch.
     $clientRoot = Read-ClientDataChoice
     if (-not $clientRoot) {
-        Note 'client folder: none recorded (pass -ClientData DIR to write the loot-bag patch into it)'
+        Note 'client folder: none recorded (pass -ClientData DIR to write the Item.dbc patch into it)'
     } elseif ($clientRoot -eq 'none') {
-        Note 'client folder: skipped on purpose (the bags keep the red question mark in the bags)'
+        Note 'client folder: skipped on purpose (custom items keep the red question mark in the bags)'
     } elseif (-not (Test-ClientDataDir $clientRoot)) {
         Bad ("client folder: {0} is gone or holds no Data\common.MPQ" -f $clientRoot)
     } else {
@@ -3316,7 +3316,7 @@ function Show-ClientPatchStatus {
         if ($patches.Count -gt 0) {
             Ok ("client folder: {0} ({1} patch archive(s))" -f $clientRoot, $patches.Count)
         } else {
-            Bad ("client folder: {0} holds no patch-*.MPQ, so the bags keep the red question mark" -f $clientRoot)
+            Bad ("client folder: {0} holds no patch-*.MPQ, so custom items keep the red question mark" -f $clientRoot)
         }
         # The docker path is a volume, so the host path is not where the file lives and not what to
         # report: a container realm used to FAIL here for a file it had all along.
@@ -3332,11 +3332,11 @@ function Show-ClientPatchStatus {
 }
 
 function Install-ItemDbcPatch {
-    Step 'Loot-bag items in Item.dbc'
+    Step 'Custom items in Item.dbc'
     if ($script:DryRun) {
         $where = $script:DataDir + '\dbc\Item.dbc'
         if ((Resolve-Mode) -eq 'docker') { $where = '/opt/acore/data/dbc/Item.dbc in the data volume' }
-        Note ("add the bag and rune records to {0}" -f $where)
+        Note ("add the custom item records to {0}" -f $where)
         $root = Get-ClientRoot
         if ($root) { Note ("write a patch archive into {0}" -f (Join-Path $root 'Data')) }
         $py = Get-PythonCommand
@@ -3356,7 +3356,7 @@ function Install-ItemDbcPatch {
         # The dry run returned above, so this branch only ever runs for real.
         $where = Join-Path $script:DataDir 'dbc\Item.dbc'
         if ((Resolve-Mode) -eq 'docker') { $where = '/opt/acore/data/dbc/Item.dbc in the data volume' }
-        Warn "no $where yet, so the bag records were not added (install the client data first)"
+        Warn "no $where yet, so the custom item records were not added (install the client data first)"
         if ($clientData) {
             Warn ("  the client folder {0} is recorded, so -Repair picks it up once the server data exists" -f $clientRoot)
         }
@@ -3367,10 +3367,10 @@ function Install-ItemDbcPatch {
     $tool = Get-ItemDbcTool
     if (-not $py -or -not $tool) {
         if (-not $py) {
-            Warn ("python 3 is missing ({0}), so the loot-bag Item.dbc patch is skipped" -f $script:PythonProblem)
+            Warn ("python 3 is missing ({0}), so the Item.dbc patch is skipped" -f $script:PythonProblem)
             Warn '  install it with: winget install --id Python.Python.3.12 -e, then re-run -Repair'
         } else {
-            Warn 'the Item.dbc tool could not be fetched, so the bags keep the red question mark'
+            Warn 'the Item.dbc tool could not be fetched, so custom items keep the red question mark'
         }
         return
     }
@@ -3386,10 +3386,10 @@ function Install-ItemDbcPatch {
     if ($clientData) { $argv += @('--client-data', $clientData) }
     # No dry-run arm here: the function returns at the top when -DryRun, and that block already says
     # what it would write.
-    Log ("running the Item.dbc patch ({0} of the bag and rune records)" -f 'patch_item_dbc.py')
+    Log ("running the Item.dbc patch ({0} of the custom item records)" -f 'patch_item_dbc.py')
     $null = Invoke-Native -FilePath $py[0] -Arguments $argv
     if ($LASTEXITCODE -ne 0) {
-        Warn ("the Item.dbc patch failed (exit {0}); the bags keep the red question mark until it runs" -f $LASTEXITCODE)
+        Warn ("the Item.dbc patch failed (exit {0}); custom items keep the red question mark until it runs" -f $LASTEXITCODE)
         return
     }
     if ((Resolve-Mode) -eq 'docker') {
@@ -3399,9 +3399,9 @@ function Install-ItemDbcPatch {
         # below. Writing it back and restarting the realm, which this used to do, cost a second boot
         # of the world - and restarted the container mid-boot whenever the readiness marker had
         # survived the previous one, which is how a realm ended up with the authserver dead.
-        Ok 'server Item.dbc: the container adds the bag and rune records on every start, before the world reads it'
+        Ok 'server Item.dbc: the container adds the custom item records on every start, before the world reads it'
     } else {
-        Ok ("server Item.dbc: the bag and rune records are in {0}" -f (Join-Path $dbcDir 'Item.dbc'))
+        Ok ("server Item.dbc: the custom item records are in {0}" -f (Join-Path $dbcDir 'Item.dbc'))
     }
 
     if (-not $clientData) {
@@ -3721,10 +3721,10 @@ function Invoke-Checks {
             elseif (-not (Test-DungeonMapsValueOk -Key $key -Value $value)) { $dmBad += ("{0}={1}" -f $key, $value) }
         }
         if ($dmAbsent.Count -eq 0 -and $dmBad.Count -eq 0) {
-            Ok ("mod-dungeon-maps.conf: Enable={0} ReturnItem={1} Scaling={2} Loot={3} Satchel={4}" -f `
+            Ok ("mod-dungeon-maps.conf: Enable={0} ReturnItem={1} Scaling={2} Loot={3} Satchel={4} Modifiers={5}" -f `
                 (Get-Conf $dm 'DungeonMaps.Enable'), (Get-Conf $dm 'DungeonMaps.ReturnItemEntry'), `
                 (Get-Conf $dm 'DungeonMaps.ScalingEnable'), (Get-Conf $dm 'DungeonMaps.LootScalingEnable'), `
-                (Get-Conf $dm 'DungeonMaps.BossSatchelEnable'))
+                (Get-Conf $dm 'DungeonMaps.BossSatchelEnable'), (Get-Conf $dm 'DungeonMaps.MapModifiersEnable'))
         } else {
             if ($dmBad.Count -gt 0) { Bad ("mod-dungeon-maps.conf: unusable value(s): {0}" -f ($dmBad -join ' ')) }
             if ($dmAbsent.Count -gt 0) { Bad ("mod-dungeon-maps.conf: key(s) the live file predates: {0} (-Repair appends the shipped defaults)" -f ($dmAbsent -join ' ')) }
@@ -3960,7 +3960,7 @@ function Invoke-Checks {
     # Only the families that ship: the graveyard patch was reverted, so probing for it would report
     # a permanent failure.
     $customSql = Join-Path $script:SrcDir 'data\sql\custom\db_world'
-    foreach ($family in @(@('loot_bags', 'loot-bag patch'), @('runewords', 'runeword patch'), @('travel_portals', 'travel-portal patch'))) {
+    foreach ($family in @(@('loot_bags', 'loot-bag patch'), @('runewords', 'runeword patch'), @('travel_portals', 'travel-portal patch'), @('wotlkskate', 'Skate fall-protection patch'))) {
         $name = $family[0]
         $label = $family[1]
         $found = @()

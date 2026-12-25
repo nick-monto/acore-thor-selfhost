@@ -6,7 +6,7 @@
 #
 # Callers:
 #   - scripts/thor-install.sh, whose write_configs() maps the installer's variables to the WC_*
-#     ones below and calls wc_write_all (it also uses the three conf-defaults lists and the five
+#     ones below and calls wc_write_all (it also uses the conf-defaults lists and the validator
 #     helpers from run_checks);
 #   - the Docker entrypoint, which has no installer helpers, so logging falls back to plain
 #     stdout/stderr.
@@ -70,8 +70,8 @@ CREATURE_AFFIXES_CONF_DEFAULTS=(
 )
 # mod-faction-invasion's conf keys with the values its shipped .dist carries. Same contract as
 # survivor: a key the module cannot use is silently replaced by its own fallback, so the installer
-# restores only the values outside their ranges. ChancePercent=0 is deliberate (random starts off,
-# the GM command still works) and is not a drift.
+# restores only the values outside their ranges. A user-set ChancePercent=0 is deliberate (random
+# starts off, the GM command still works) and is not a drift.
 FACTION_INVASION_CONF_DEFAULTS=(
     "FactionInvasion.Enable=1"
     "FactionInvasion.CheckIntervalSec=60"
@@ -96,6 +96,7 @@ DUNGEON_MAPS_CONF_DEFAULTS=(
     "DungeonMaps.LootScalingEnable=1"
     "DungeonMaps.BossSatchelEnable=1"
     "DungeonMaps.QualityEffectsEnable=1"
+    "DungeonMaps.MapModifiersEnable=1"
     "DungeonMaps.MapDropEnable=1"
     "DungeonMaps.MapDropNormalChance=0.5"
     "DungeonMaps.MapDropEliteChance=2.0"
@@ -338,7 +339,9 @@ faction_invasion_value_ok() {   # faction_invasion_value_ok KEY VALUE - true whe
             [ "$val" -ge 1 ] && [ "$val" -le 120 ] ;;
         FactionInvasion.ChestEntry|FactionInvasion.GroundCarrierEntry)
             [ "$val" -ge 1 ] && [ "$val" -le 10000000 ] ;;
-        FactionInvasion.ChestLifetimeMinutes|FactionInvasion.WinnerGraceMinutes)
+        FactionInvasion.ChestLifetimeMinutes)
+            [ "$val" -ge 1 ] && [ "$val" -le 1440 ] ;;
+        FactionInvasion.WinnerGraceMinutes)
             [ "$val" -ge 0 ] && [ "$val" -le 1440 ] ;;
         *) return 1 ;;
     esac
@@ -354,7 +357,7 @@ dungeon_maps_value_ok() {   # dungeon_maps_value_ok KEY VALUE - true when VALUE 
     esac
     case "$val" in ''|*[!0-9]*) return 1 ;; esac
     case "$key" in
-        DungeonMaps.Enable|DungeonMaps.Debug|DungeonMaps.ScalingEnable|DungeonMaps.LootScalingEnable|DungeonMaps.BossSatchelEnable|DungeonMaps.QualityEffectsEnable|DungeonMaps.MapDropEnable|DungeonMaps.CompletionRewardEnable)
+        DungeonMaps.Enable|DungeonMaps.Debug|DungeonMaps.ScalingEnable|DungeonMaps.LootScalingEnable|DungeonMaps.BossSatchelEnable|DungeonMaps.QualityEffectsEnable|DungeonMaps.MapModifiersEnable|DungeonMaps.MapDropEnable|DungeonMaps.CompletionRewardEnable)
             [ "$val" -eq 0 ] || [ "$val" -eq 1 ] ;;
         DungeonMaps.ReturnItemEntry|DungeonMaps.ChestEntry)
             [ "$val" -ge 1 ] && [ "$val" -le 10000000 ] ;;
@@ -682,7 +685,7 @@ wc_write_all() {
     if [ -f "$WC_CONF_DIR/modules/mod-dungeon-maps.conf.dist" ] || [ -f "$WC_CONF_DIR/modules/mod-dungeon-maps.conf" ]; then
         dm="$(wc_conf_pair "$WC_CONF_DIR" modules/mod-dungeon-maps)"
         conf_defaults "$dm" dungeon_maps_value_ok mod-dungeon-maps.conf "${DUNGEON_MAPS_CONF_DEFAULTS[@]}"
-        wc_log "mod-dungeon-maps.conf: Enable=$(wc_get_conf "$dm" DungeonMaps.Enable) ReturnItem=$(wc_get_conf "$dm" DungeonMaps.ReturnItemEntry) Scaling=$(wc_get_conf "$dm" DungeonMaps.ScalingEnable) Loot=$(wc_get_conf "$dm" DungeonMaps.LootScalingEnable) Satchel=$(wc_get_conf "$dm" DungeonMaps.BossSatchelEnable)"
+        wc_log "mod-dungeon-maps.conf: Enable=$(wc_get_conf "$dm" DungeonMaps.Enable) ReturnItem=$(wc_get_conf "$dm" DungeonMaps.ReturnItemEntry) Scaling=$(wc_get_conf "$dm" DungeonMaps.ScalingEnable) Loot=$(wc_get_conf "$dm" DungeonMaps.LootScalingEnable) Satchel=$(wc_get_conf "$dm" DungeonMaps.BossSatchelEnable) Modifiers=$(wc_get_conf "$dm" DungeonMaps.MapModifiersEnable)"
     else
         wc_warn "no $WC_CONF_DIR/modules/mod-dungeon-maps.conf.dist - the artifact was built without the module, dungeon maps are unavailable"
     fi
