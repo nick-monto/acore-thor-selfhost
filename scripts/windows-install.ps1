@@ -1321,7 +1321,7 @@ function Test-MercenaryValueOk {
         'Mercenary.HireFeePercent' { return ($n -ge 0 -and $n -le 10000) }
         'Mercenary.HireFeeHeldPercent' { return ($n -ge 0 -and $n -le 1000) }
         'Mercenary.GearFloorPercent' { return ($n -ge 25 -and $n -le 100) }
-        'Mercenary.GearCapPercent' { return ($n -ge 100 -and $n -le 300) }
+        'Mercenary.GearCapPercent' { return ($n -ge 100 -and $n -le 120) }
         'Mercenary.ResupplyFeePercent' { return ($n -ge 0 -and $n -le 10000) }
         'Mercenary.VoiceKillChancePercent' { return ($n -ge 0 -and $n -le 100) }
         'Mercenary.VoiceCooldownSeconds' { return ($n -ge 0 -and $n -le 3600) }

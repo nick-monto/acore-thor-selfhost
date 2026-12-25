@@ -233,7 +233,7 @@ mercenary_value_ok() {   # mercenary_value_ok KEY VALUE - true when VALUE is one
         Mercenary.GearFloorPercent)
             [ "$val" -ge 25 ] && [ "$val" -le 100 ] ;;
         Mercenary.GearCapPercent)
-            [ "$val" -ge 100 ] && [ "$val" -le 300 ] ;;
+            [ "$val" -ge 100 ] && [ "$val" -le 120 ] ;;
         Mercenary.ResupplyFeePercent)
             [ "$val" -ge 0 ] && [ "$val" -le 10000 ] ;;
         Mercenary.VoiceKillChancePercent)

@@ -169,7 +169,7 @@ void MercenaryMgr::LoadConfig()
     // that a dismissal cannot quietly become a permanent free companion.
     _config.DismissGraceSeconds = uint32(std::clamp(sConfigMgr->GetOption<int32>("Mercenary.DismissGraceSeconds", 300), 0, 3600));
     _config.GearFloorPercent = uint32(std::clamp(sConfigMgr->GetOption<int32>("Mercenary.GearFloorPercent", 85), 25, 100));
-    _config.GearCapPercent = uint32(std::clamp(sConfigMgr->GetOption<int32>("Mercenary.GearCapPercent", 120), 100, 300));
+    _config.GearCapPercent = uint32(std::clamp(sConfigMgr->GetOption<int32>("Mercenary.GearCapPercent", 120), 100, 120));
     // The affinity keys sit beside the gear band because they move it: a step of
     // affinity widens the ceiling the gear pass is held to, and the step is what
     // turns a point count into that widening. The step is clamped away from zero
